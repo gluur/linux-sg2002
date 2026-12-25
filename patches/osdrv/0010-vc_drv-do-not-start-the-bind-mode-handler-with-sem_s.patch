@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 15:52:57 +0100
+Subject: [PATCH] vc_drv: do not start the bind mode handler with sem_send
+
+CVI_VENC_StartRecvFrame() started the handler by posting sem_send, the
+semaphore on which CVI_VENC_GetStream() waits for a picture. If the handler
+was not waiting yet, a GetStream took the start token: it returned an error,
+because there was no picture, and the handler waited for ever. This was seen
+with a server without CAP_SYS_NICE, 4 of 4 times, because its handler had no
+real-time priority. CVI_VENC_StopRecvFrame() then hung in kthread_stop().
+
+Create the handler stopped and wake it when all is set up. It needs no first
+wait then, and sem_send only means that a picture is ready: a GetStream before
+the first picture waits or times out.
+
+The stop also left a token in sem_send, and one in sem_release if the handler
+was not waiting for a release. After a stop and start on the same channel the
+first GetStream could return without a picture, and the handler could release
+the first picture while it was still being read. Reset both semaphores before
+the handler is created, and do not post sem_send at the stop: the requests of
+one channel run one at a time, so no GetStream can be waiting there.
+---
+ interdrv/cvi_vc_drv/module/src/cvi_venc.c | 25 ++++++++++++-----------
+ 1 file changed, 13 insertions(+), 12 deletions(-)
+
+diff --git a/interdrv/cvi_vc_drv/module/src/cvi_venc.c b/interdrv/cvi_vc_drv/module/src/cvi_venc.c
+index 7e0b5729abad..cd0bec2f4423 100644
+--- a/interdrv/cvi_vc_drv/module/src/cvi_venc.c
++++ b/interdrv/cvi_vc_drv/module/src/cvi_venc.c
+@@ -398,10 +398,6 @@ static int venc_event_handler(CVI_VOID *data)
+ 
+ 	memset(&stVFrame, 0, sizeof(VIDEO_FRAME_INFO_S));
+ 
+-	if (SEMA_WAIT(&pChnVars->sem_send) != 0) {
+-		CVI_VENC_ERR("can not down sem_send\n");
+-		return CVI_FAILURE;
+-	}
+ 	pstVFrame->u32Width = pChnHandle->pChnAttr->stVencAttr.u32PicWidth;
+ 	pstVFrame->u32Height = pChnHandle->pChnAttr->stVencAttr.u32PicHeight;
+ 	VENC_SET_HANDLER_STATE(1);
+@@ -644,10 +640,6 @@ static int h26x_event_handler(CVI_VOID *data)
+ 
+ 	memset(&stVFrame, 0, sizeof(VIDEO_FRAME_INFO_S));
+ 
+-	if (SEMA_WAIT(&pChnVars->sem_send) != 0) {
+-		CVI_VENC_ERR("can not down sem_send\n");
+-		return CVI_FAILURE;
+-	}
+ 	pstVFrame->u32Width = pChnHandle->pChnAttr->stVencAttr.u32PicWidth;
+ 	pstVFrame->u32Height = pChnHandle->pChnAttr->stVencAttr.u32PicHeight;
+ 	VENC_SET_HANDLER_STATE(1);
+@@ -3108,9 +3100,18 @@ CVI_S32 CVI_VENC_StartRecvFrame(VENC_CHN VeChn,
+ 		pVbCtx->currBindMode = CVI_TRUE;
+ 		pChnHandle->bChnEnable = CVI_TRUE;
+ 		if (!pVbCtx->thread) {
++			/*
++			 * NanoKVM: sem_send only means "a picture is ready"
++			 * and sem_release "the picture was given back". Drop
++			 * what an earlier run left; nobody waits here, the
++			 * requests of a channel run one at a time.
++			 */
++			SEMA_INIT(&pChnVars->sem_send, 0, 0);
++			SEMA_INIT(&pChnVars->sem_release, 0, 0);
++
+ 			if (pVencAttr->bIsoSendFrmEn &&
+ 				(pVencAttr->enType == PT_H264 ||  pVencAttr->enType == PT_H265)) {
+-				pVbCtx->thread = kthread_run(h26x_event_handler,
++				pVbCtx->thread = kthread_create(h26x_event_handler,
+ 						     (CVI_VOID *)pChnHandle,
+ 						     "cvitask_vc_bh%d", VeChn);
+ 
+@@ -3121,7 +3122,7 @@ CVI_S32 CVI_VENC_StartRecvFrame(VENC_CHN VeChn,
+ 					return -1;
+ 				}
+ 			} else {
+-				pVbCtx->thread = kthread_run(venc_event_handler,
++				pVbCtx->thread = kthread_create(venc_event_handler,
+ 						     (CVI_VOID *)pChnHandle,
+ 						     "venc-handler%d", VeChn);
+ 			}
+@@ -3141,7 +3142,8 @@ CVI_S32 CVI_VENC_StartRecvFrame(VENC_CHN VeChn,
+ 			if (sched_setscheduler_nocheck(pVbCtx->thread, SCHED_RR, &param))
+ 				pr_warn("cvi venc: failed to set worker RT priority\n");
+ #endif
+-			SEMA_POST(&pChnVars->sem_send);
++			/* the handler starts here, after all of the set-up */
++			wake_up_process(pVbCtx->thread);
+ 		}
+ 	}
+ 
+@@ -3182,7 +3184,6 @@ CVI_S32 CVI_VENC_StopRecvFrame(VENC_CHN VeChn)
+ 			pVbCtx->thread = NULL;
+ 		}
+ 		pVbCtx->currBindMode = CVI_FALSE;
+-		SEMA_POST(&pChnVars->sem_send);
+ 		CVI_VENC_SYNC("venc_event_handler end\n");
+ 	}
+ 

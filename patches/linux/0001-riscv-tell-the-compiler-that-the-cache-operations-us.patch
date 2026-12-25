@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:10:44 +0100
+Subject: [PATCH] riscv: tell the compiler that the cache operations use a0
+
+dcache.cipa and dcache.cpa take the address from a0, but the asm statements
+had no operand. A register variable is only sure to be in its register when it
+is an operand of the asm. GCC happened to put it there; Clang does not have
+to, and would then clean the wrong cache lines before DMA.
+---
+ arch/riscv/mm/cacheflush.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/arch/riscv/mm/cacheflush.c b/arch/riscv/mm/cacheflush.c
+index da71cd285dfc..ffacbd746f0f 100644
+--- a/arch/riscv/mm/cacheflush.c
++++ b/arch/riscv/mm/cacheflush.c
+@@ -102,7 +102,7 @@ void dma_wbinv_range(unsigned long start, unsigned long end)
+ 		return;
+ 
+ 	for (; i < end; i += L1_CACHE_BYTES)
+-		asm volatile (".long 0x02b5000b"); /* dcache.cipa a0 */
++		asm volatile (".long 0x02b5000b" : : "r" (i)); /* dcache.cipa a0 */
+ 
+ 	sync_is();
+ }
+@@ -115,7 +115,7 @@ void dma_wb_range(unsigned long start, unsigned long end)
+ 		return;
+ 
+ 	for (; i < end; i += L1_CACHE_BYTES)
+-		asm volatile (".long 0x0295000b"); /* dcache.cpa a0 */
++		asm volatile (".long 0x0295000b" : : "r" (i)); /* dcache.cpa a0 */
+ 
+ 	sync_is();
+ }

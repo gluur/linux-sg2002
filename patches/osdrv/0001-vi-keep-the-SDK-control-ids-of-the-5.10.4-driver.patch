@@ -1,0 +1,36 @@
+From 717670744736a93881e40399b4e47cc22c14016e Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:46:05 +0100
+Subject: [PATCH] vi: keep the SDK control ids of the 5.10.4 driver
+
+VI_SDK_GET_DEV_TIMING_ATTR was inserted in the middle of enum VI_SDK_CTRL,
+which moved every later id up by one: get and release channel frame, crop,
+rotation, LDC, attach and detach VB pool. User space built for the 5.10.4
+driver would then issue the wrong request. Move the new id to the end.
+---
+ interdrv/include/chip/cv181x/uapi/linux/vi_uapi.h | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/interdrv/include/chip/cv181x/uapi/linux/vi_uapi.h b/interdrv/include/chip/cv181x/uapi/linux/vi_uapi.h
+index ec13a7e..9f4ae92 100644
+--- a/interdrv/include/chip/cv181x/uapi/linux/vi_uapi.h
++++ b/interdrv/include/chip/cv181x/uapi/linux/vi_uapi.h
+@@ -106,7 +106,6 @@ enum VI_SDK_CTRL {
+ 	VI_SDK_SET_PIPE_FRM_SRC,        /* Set pipe frame source */
+ 	VI_SDK_SEND_PIPE_RAW,           /* Send raw data to pipe */
+ 	VI_SDK_SET_DEV_TIMING_ATTR,     /* Set device timing attributes */
+-	VI_SDK_GET_DEV_TIMING_ATTR,     /* Get device timing attributes */
+ 	VI_SDK_GET_CHN_FRAME,           /* Get channel frame */
+ 	VI_SDK_RELEASE_CHN_FRAME,       /* Release channel frame */
+ 	VI_SDK_SET_CHN_CROP,            /* Set channel crop parameters */
+@@ -123,7 +122,9 @@ enum VI_SDK_CTRL {
+ 	VI_SDK_DETACH_VB_POOL,          /* Detach video buffer pool */
+ 	VI_SDK_GET_PIPE_DUMP_ATTR,		/* Get pipe dump attr */
+ 	VI_SDK_SET_PIPE_DUMP_ATTR,		/* Set pipe dump attr */
+-	VI_SDK_GET_DEV_STATUS			/* Get dev status */
++	VI_SDK_GET_DEV_STATUS,			/* Get dev status */
++	/* Last, so that the ids above keep their 5.10.4 values. */
++	VI_SDK_GET_DEV_TIMING_ATTR,     /* Get device timing attributes */
+ };
+ 
+ /*

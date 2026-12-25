@@ -1,0 +1,12 @@
+/*
+!/extdrv/wireless/icommsemi/
+!/extdrv/wireless/mediatek/
+!/extdrv/wireless/broadcom/
+!/extdrv/wireless/bouffalolab/
+!/extdrv/wireless/realtek/
+/extdrv/wireless/realtek/Kconfig
+/extdrv/wireless/realtek/Makefile
+/extdrv/wireless/icommsemi/Makefile
+/extdrv/wireless/mediatek/Makefile
+/extdrv/wireless/broadcom/Makefile
+/extdrv/wireless/bouffalolab/Makefile

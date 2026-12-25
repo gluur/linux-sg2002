@@ -1,0 +1,24 @@
+# Removed from the sources after patching and before the build: programs,
+# libraries and firmware without source that the build does not use, and drivers
+# for hardware that the boards do not have. What is built is then also what the
+# source archive holds.
+#
+# empty  FILE        make the file empty
+# remove PATH        delete the file or directory (shell patterns allowed)
+# keep-kconfig DIR   delete all of the directory but its Kconfig
+
+# Firmware of the video encoder as numbers. The build does not use
+# them: they are inside "#ifdef FIRMWARE_H". The driver reads files instead.
+empty  osdrv/interdrv/cvi_vc_drv/vcodec/sample/helper/fw_h264.h
+empty  osdrv/interdrv/cvi_vc_drv/vcodec/sample/helper/fw_h265.h
+# Libraries without source, for ARM and x86.
+remove osdrv/interdrv/cvi_vc_drv/vcodec/vpuapi/coda9/980_roi_rc_lib/*.a
+# Touch screen drivers. The boards have no touch screen of these kinds.
+remove osdrv/extdrv/tp
+remove linux/drivers/input/touchscreen/hyn
+remove linux/drivers/input/touchscreen/hynitron
+# Wi-Fi drivers with firmware as numbers, not used.
+keep-kconfig linux/drivers/net/wireless/rtl8812au
+keep-kconfig linux/drivers/net/wireless/realtek/rtl8188f
+# Firmware of the AIC8800 as numbers. The driver reads files instead.
+empty  osdrv/extdrv/wireless/aic8800/aic8800_bsp/aicwf_firmware_array.c

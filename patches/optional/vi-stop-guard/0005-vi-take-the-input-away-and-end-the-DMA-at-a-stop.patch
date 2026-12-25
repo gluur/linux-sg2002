@@ -1,0 +1,164 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:09:46 +0100
+Subject: [PATCH] vi: take the input away and end the DMA at a stop
+
+When the wait for the frame in progress ran out, the stop logged it and
+went on, and the clocks could go off with DMA transfers in flight. Switch
+the CSI input off first. If a frame is still in progress, set the abort
+bit as the error handler does, wait for "abort done", at most 100 short
+sleeps, about 10 ms, and reset the block. When "abort done" does not come,
+log the DMA status and go on without the reset, as before.
+
+The bit is cleared afterwards, because later writes of the same register
+keep it.
+---
+ interdrv/vi/chip/cv181x/vi.c         | 37 +++++++++++++-----
+ interdrv/vi/chip/cv181x/vip/vi_drv.c | 58 ++++++++++++++++++++++++++++
+ interdrv/vi/chip/cv181x/vip/vi_drv.h |  2 +
+ 3 files changed, 88 insertions(+), 9 deletions(-)
+
+diff --git a/interdrv/vi/chip/cv181x/vi.c b/interdrv/vi/chip/cv181x/vi.c
+index 35b7c56..5fd7a16 100644
+--- a/interdrv/vi/chip/cv181x/vi.c
++++ b/interdrv/vi/chip/cv181x/vi.c
+@@ -3315,6 +3315,19 @@ int vi_start_streaming(struct cvi_vi_dev *vdev)
+ 	return rc;
+ }
+ 
++static bool vi_frames_done(struct cvi_vi_dev *vdev)
++{
++	return atomic_read(&vdev->postraw_state) == ISP_POSTRAW_IDLE &&
++		atomic_read(&vdev->pre_fe_state[ISP_PRERAW_A][ISP_FE_CH0]) == ISP_PRERAW_IDLE &&
++		atomic_read(&vdev->pre_fe_state[ISP_PRERAW_A][ISP_FE_CH1]) == ISP_PRERAW_IDLE &&
++		atomic_read(&vdev->pre_fe_state[ISP_PRERAW_B][ISP_FE_CH0]) == ISP_PRERAW_IDLE &&
++		atomic_read(&vdev->pre_fe_state[ISP_PRERAW_B][ISP_FE_CH1]) == ISP_PRERAW_IDLE &&
++		atomic_read(&vdev->pre_fe_state[ISP_PRERAW_C][ISP_FE_CH0]) == ISP_PRERAW_IDLE &&
++		atomic_read(&vdev->pre_fe_state[ISP_PRERAW_C][ISP_FE_CH1]) == ISP_PRERAW_IDLE &&
++		atomic_read(&vdev->pre_be_state[ISP_BE_CH0]) == ISP_PRERAW_IDLE &&
++		atomic_read(&vdev->pre_be_state[ISP_BE_CH1]) == ISP_PRERAW_IDLE;
++}
++
+ /* abort streaming and wait for last buffer */
+ int vi_stop_streaming(struct cvi_vi_dev *vdev)
+ {
+@@ -3347,15 +3360,7 @@ int vi_stop_streaming(struct cvi_vi_dev *vdev)
+ 
+ 	// wait to make sure hw stopped.
+ 	while (--count > 0) {
+-		if (atomic_read(&vdev->postraw_state) == ISP_POSTRAW_IDLE &&
+-			atomic_read(&vdev->pre_fe_state[ISP_PRERAW_A][ISP_FE_CH0]) == ISP_PRERAW_IDLE &&
+-			atomic_read(&vdev->pre_fe_state[ISP_PRERAW_A][ISP_FE_CH1]) == ISP_PRERAW_IDLE &&
+-			atomic_read(&vdev->pre_fe_state[ISP_PRERAW_B][ISP_FE_CH0]) == ISP_PRERAW_IDLE &&
+-			atomic_read(&vdev->pre_fe_state[ISP_PRERAW_B][ISP_FE_CH1]) == ISP_PRERAW_IDLE &&
+-			atomic_read(&vdev->pre_fe_state[ISP_PRERAW_C][ISP_FE_CH0]) == ISP_PRERAW_IDLE &&
+-			atomic_read(&vdev->pre_fe_state[ISP_PRERAW_C][ISP_FE_CH1]) == ISP_PRERAW_IDLE &&
+-			atomic_read(&vdev->pre_be_state[ISP_BE_CH0]) == ISP_PRERAW_IDLE &&
+-			atomic_read(&vdev->pre_be_state[ISP_BE_CH1]) == ISP_PRERAW_IDLE)
++		if (vi_frames_done(vdev))
+ 			break;
+ 		vi_pr(VI_WARN, "wait count(%d)\n", count);
+ #ifdef FPGA_PORTING
+@@ -3381,6 +3386,20 @@ int vi_stop_streaming(struct cvi_vi_dev *vdev)
+ 
+ 	vi_work_close(vdev);
+ 
++	/*
++	 * No trigger can follow now. Take the input away, and if a frame is
++	 * still in progress end its DMA: clocks that go off during a DMA
++	 * transfer can leave the bus waiting forever.
++	 */
++	for (raw_num = ISP_PRERAW_A; raw_num < gViCtx->total_dev_num; raw_num++)
++		isp_streaming(&vdev->ctx, false, raw_num);
++
++	if (!vi_frames_done(vdev)) {
++		if (isp_stop_abort(&vdev->ctx) == 0)
++			isp_reset(&vdev->ctx);
++		isp_stop_abort_clear(&vdev->ctx);
++	}
++
+ 	for (i = 0; i < ISP_FE_CHN_MAX; i++) {
+ 		/*
+ 		 * Release all the buffers enqueued to driver
+diff --git a/interdrv/vi/chip/cv181x/vip/vi_drv.c b/interdrv/vi/chip/cv181x/vip/vi_drv.c
+index a30982a..9098af0 100644
+--- a/interdrv/vi/chip/cv181x/vip/vi_drv.c
++++ b/interdrv/vi/chip/cv181x/vip/vi_drv.c
+@@ -1992,6 +1992,64 @@ void ispblk_pre_be_cfg_update(struct isp_ctx *ctx, const enum cvi_isp_raw raw_nu
+ 	ISP_WR_BITS(sts, REG_ISP_AF_T, MXN_IMAGE_WIDTH_M1, AF_MXN_IMAGE_HEIGHT, ctx->img_height - 1);
+ }
+ 
++static void isp_set_abort(struct isp_ctx *ctx, u8 on)
++{
++	enum cvi_isp_raw raw_num;
++	uintptr_t csibdg;
++
++	for (raw_num = ISP_PRERAW_A; raw_num < ISP_PRERAW_MAX; raw_num++) {
++		if (!ctx->isp_pipe_enable[raw_num])
++			continue;
++
++		if (raw_num == ISP_PRERAW_A)
++			csibdg = ctx->phys_regs[ISP_BLK_ID_CSIBDG0];
++		else if (raw_num == ISP_PRERAW_B)
++			csibdg = ctx->phys_regs[ISP_BLK_ID_CSIBDG1];
++		else
++			csibdg = ctx->phys_regs[ISP_BLK_ID_CSIBDG2];
++
++		ISP_WR_BITS(csibdg, REG_ISP_CSI_BDG_T, CSI_BDG_TOP_CTRL, ABORT, on);
++	}
++}
++
++/*
++ * End all DMA before the stop resets the block, as isp_frm_err_handler() does
++ * in step 3, but wait at least 5 ms and at most 100 sleeps. Must be able to
++ * sleep.
++ */
++int isp_stop_abort(struct isp_ctx *ctx)
++{
++	uintptr_t wdma_com_0 = ctx->phys_regs[ISP_BLK_ID_WDMA_CORE0];
++	uintptr_t wdma_com_1 = ctx->phys_regs[ISP_BLK_ID_WDMA_CORE1];
++	uintptr_t rdma_com = ctx->phys_regs[ISP_BLK_ID_RDMA_CORE];
++	u8 count;
++
++	isp_set_abort(ctx, 1);
++
++	for (count = 0; count < 100; count++) {
++		if (ISP_RD_BITS(wdma_com_0, REG_WDMA_CORE_T, NORM_STATUS0, ABORT_DONE) &&
++			ISP_RD_BITS(wdma_com_1, REG_WDMA_CORE_T, NORM_STATUS0, ABORT_DONE) &&
++			ISP_RD_BITS(rdma_com, REG_RDMA_CORE_T, NORM_STATUS0, ABORT_DONE)) {
++			vi_pr(VI_WARN, "stop: abort done, count(%d)\n", count);
++			return 0;
++		}
++		usleep_range(50, 100);
++	}
++
++	vi_pr(VI_ERR, "stop: abort not done, wdma0(0x%x) wdma1(0x%x) rdma(0x%x)\n",
++		ISP_RD_REG(wdma_com_0, REG_WDMA_CORE_T, NORM_STATUS0),
++		ISP_RD_REG(wdma_com_1, REG_WDMA_CORE_T, NORM_STATUS0),
++		ISP_RD_REG(rdma_com, REG_RDMA_CORE_T, NORM_STATUS0));
++
++	return -1;
++}
++
++/* After the abort: later writes of CSI_BDG_TOP_CTRL keep the bit otherwise. */
++void isp_stop_abort_clear(struct isp_ctx *ctx)
++{
++	isp_set_abort(ctx, 0);
++}
++
+ int isp_frm_err_handler(struct isp_ctx *ctx, const enum cvi_isp_raw err_raw_num, const u8 step)
+ {
+ 	uintptr_t isptopb = ctx->phys_regs[ISP_BLK_ID_ISPTOP];
+diff --git a/interdrv/vi/chip/cv181x/vip/vi_drv.h b/interdrv/vi/chip/cv181x/vip/vi_drv.h
+index f83d200..345fdd3 100644
+--- a/interdrv/vi/chip/cv181x/vip/vi_drv.h
++++ b/interdrv/vi/chip/cv181x/vip/vi_drv.h
+@@ -706,6 +706,8 @@ struct _be_dbg_i ispblk_be_dbg_info(struct isp_ctx *ctx);
+ struct _post_dbg_i ispblk_post_dbg_info(struct isp_ctx *ctx);
+ struct _dma_dbg_i ispblk_dma_dbg_info(struct isp_ctx *ctx);
+ int isp_frm_err_handler(struct isp_ctx *ctx, const enum cvi_isp_raw err_raw_num, const u8 step);
++int isp_stop_abort(struct isp_ctx *ctx);
++void isp_stop_abort_clear(struct isp_ctx *ctx);
+ void isp_runtime_hdr_patgen(struct isp_ctx *ctx, const enum cvi_isp_raw raw_num, uint8_t en);
+ 
+ /****************************************************************************

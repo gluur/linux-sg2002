@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:20:16 +0100
+Subject: [PATCH] aic8800: take the country code as const, give functions a
+ prototype
+
+The callers pass wiphy->regd->alpha2, which is const. Clang counts dropping
+the const as an incompatible pointer, an error in the kernel build. The code
+only reads it.
+---
+ extdrv/wireless/aic8800/aic8800_fdrv/aicwf_rx_prealloc.c | 4 ++--
+ extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.c       | 2 +-
+ extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.h       | 2 +-
+ extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.c     | 2 +-
+ extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.h     | 2 +-
+ 5 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/extdrv/wireless/aic8800/aic8800_fdrv/aicwf_rx_prealloc.c b/extdrv/wireless/aic8800/aic8800_fdrv/aicwf_rx_prealloc.c
+index 59502b89a318..e9641c572b33 100755
+--- a/extdrv/wireless/aic8800/aic8800_fdrv/aicwf_rx_prealloc.c
++++ b/extdrv/wireless/aic8800/aic8800_fdrv/aicwf_rx_prealloc.c
+@@ -49,7 +49,7 @@ void aicwf_prealloc_rxbuff_free(struct rx_buff *rxbuff, spinlock_t *lock)
+     spin_unlock_irqrestore(lock, flags);
+ }
+ 
+-int aicwf_prealloc_init()
++int aicwf_prealloc_init(void)
+ {
+     struct rx_buff *rxbuff;
+     int i = 0;
+@@ -79,7 +79,7 @@ int aicwf_prealloc_init()
+     return 0;
+ }
+ 
+-void aicwf_prealloc_exit()
++void aicwf_prealloc_exit(void)
+ {
+     struct rx_buff *rxbuff;
+     struct rx_buff *pos;
+diff --git a/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.c b/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+index b5bddbe6e1cb..01ae86841785 100755
+--- a/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.c
++++ b/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+@@ -2699,7 +2699,7 @@ int rwnx_send_me_config_req(struct rwnx_hw *rwnx_hw)
+ 	return rwnx_send_msg(rwnx_hw, req, 1, ME_CONFIG_CFM, NULL);
+ }
+ 
+-int rwnx_send_me_chan_config_req(struct rwnx_hw *rwnx_hw, char *ccode)
++int rwnx_send_me_chan_config_req(struct rwnx_hw *rwnx_hw, const char *ccode)
+ {
+ 	struct me_chan_config_req *req;
+ 	struct wiphy *wiphy = rwnx_hw->wiphy;
+diff --git a/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.h b/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.h
+index 3aab8009d09e..6a41f09fd61e 100755
+--- a/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.h
++++ b/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_msg_tx.h
+@@ -72,7 +72,7 @@ int rwnx_send_get_macaddr_req(struct rwnx_hw *rwnx_hw, struct mm_get_mac_addr_cf
+ 
+ #ifdef CONFIG_RWNX_FULLMAC
+ int rwnx_send_me_config_req(struct rwnx_hw *rwnx_hw);
+-int rwnx_send_me_chan_config_req(struct rwnx_hw *rwnx_hw, char *ccode);
++int rwnx_send_me_chan_config_req(struct rwnx_hw *rwnx_hw, const char *ccode);
+ int rwnx_send_me_set_control_port_req(struct rwnx_hw *rwnx_hw, bool opened,
+ 									  u8 sta_idx);
+ int rwnx_send_me_sta_add(struct rwnx_hw *rwnx_hw, struct station_parameters *params,
+diff --git a/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.c b/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.c
+index df6bb98592f9..8e44d8c4dde9 100755
+--- a/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.c
++++ b/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.c
+@@ -411,7 +411,7 @@ reg_table reg_tables[] = {
+ 	{.ccode = "ZW", .region = REGIONS_ETSI},
+ };
+ 
+-uint8_t get_ccode_region(char * ccode)
++uint8_t get_ccode_region(const char *ccode)
+ {
+ 	int i, cnt;
+ 	AICWFDBG(LOGDEBUG, "%s ccode:%s\r\n", __func__, ccode);
+diff --git a/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.h b/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.h
+index 9ac13e91e1c6..de983410d003 100755
+--- a/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.h
++++ b/extdrv/wireless/aic8800/aic8800_fdrv/rwnx_platform.h
+@@ -136,7 +136,7 @@ void get_userconfig_txpwr_lvl_v2_in_fdrv(txpwr_lvl_conf_v2_t *txpwr_lvl_v2);
+ void get_userconfig_txpwr_lvl_v3_in_fdrv(txpwr_lvl_conf_v3_t *txpwr_lvl_v3);
+ void get_userconfig_txpwr_lvl_v4_in_fdrv(txpwr_lvl_conf_v4_t *txpwr_lvl_v4);
+ void get_userconfig_txpwr_lvl_adj_in_fdrv(txpwr_lvl_adj_conf_t *txpwr_lvl_adj);
+-uint8_t get_ccode_region(char * ccode);
++uint8_t get_ccode_region(const char *ccode);
+ u8 get_region_index(char * name);
+ 
+ #ifdef CONFIG_POWER_LIMIT

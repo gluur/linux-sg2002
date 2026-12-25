@@ -1,0 +1,198 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:09:46 +0100
+Subject: [PATCH] vi: serialize open, release, start and stop
+
+A start or stop request could run beside an open, the last release or a
+suspend. vi_file_lock becomes a lock in the device structure and covers
+all of them. The callback from the other drivers, the interrupt handler,
+the tasklet and the threads do not take it.
+---
+ interdrv/vi/chip/cv181x/vi.c           | 23 ++++++++++++++---------
+ interdrv/vi/chip/cv181x/vi_defines.h   |  2 ++
+ interdrv/vi/chip/cv181x/vi_sdk_layer.c |  6 ++++++
+ interdrv/vi/common/vi_core.c           |  5 +++++
+ 4 files changed, 27 insertions(+), 9 deletions(-)
+
+diff --git a/interdrv/vi/chip/cv181x/vi.c b/interdrv/vi/chip/cv181x/vi.c
+index 5f7edf2..f06aebb 100644
+--- a/interdrv/vi/chip/cv181x/vi.c
++++ b/interdrv/vi/chip/cv181x/vi.c
+@@ -238,7 +238,6 @@ static void _vi_release_ext_buf(uint64_t u64PhyAddr)
+  * snapshot use and I2C fire: no producer/consumer/reset may free those nodes,
+  * and separate VI consumers cannot interleave their queued I2C transactions. */
+ static DEFINE_MUTEX(snr_cfg_lock);
+-static DEFINE_MUTEX(vi_file_lock);
+ static bool snr_cfg_initialized;
+ static bool snr_cfg_ready;
+ 
+@@ -5809,12 +5808,15 @@ static long _vi_s_ctrl(struct cvi_vi_dev *vdev, struct vi_ext_control *p)
+ 
+ 	case VI_IOCTL_START_STREAMING:
+ 	{
++		mutex_lock(&vdev->stream_lock);
+ 		if (vi_start_streaming(vdev)) {
++			mutex_unlock(&vdev->stream_lock);
+ 			vi_pr(VI_ERR, "Failed to vi start streaming\n");
+ 			break;
+ 		}
+ 
+ 		atomic_set(&vdev->isp_streamon, 1);
++		mutex_unlock(&vdev->stream_lock);
+ 
+ 		rc = 0;
+ 		break;
+@@ -5822,12 +5824,15 @@ static long _vi_s_ctrl(struct cvi_vi_dev *vdev, struct vi_ext_control *p)
+ 
+ 	case VI_IOCTL_STOP_STREAMING:
+ 	{
++		mutex_lock(&vdev->stream_lock);
+ 		if (vi_stop_streaming(vdev)) {
++			mutex_unlock(&vdev->stream_lock);
+ 			vi_pr(VI_ERR, "Failed to vi stop streaming\n");
+ 			break;
+ 		}
+ 
+ 		atomic_set(&vdev->isp_streamon, 0);
++		mutex_unlock(&vdev->stream_lock);
+ 
+ 		rc = 0;
+ 		break;
+@@ -6372,7 +6377,7 @@ int vi_open(struct inode *inode, struct file *file)
+ 	vdev = container_of(inode->i_cdev, struct cvi_vi_dev, cdev);
+ 	file->private_data = vdev;
+ 
+-	mutex_lock(&vi_file_lock);
++	mutex_lock(&vdev->stream_lock);
+ 	if (!atomic_read(&dev_open_cnt)) {
+ #ifndef FPGA_PORTING
+ 		_vi_clk_ctrl(vdev, true);
+@@ -6385,7 +6390,7 @@ int vi_open(struct inode *inode, struct file *file)
+ 	}
+ 
+ 	atomic_inc(&dev_open_cnt);
+-	mutex_unlock(&vi_file_lock);
++	mutex_unlock(&vdev->stream_lock);
+ 
+ 	return ret;
+ }
+@@ -6393,15 +6398,15 @@ int vi_open(struct inode *inode, struct file *file)
+ int vi_release(struct inode *inode, struct file *file)
+ {
+ 	int ret = 0;
++	struct cvi_vi_dev *vdev;
+ 
+-	mutex_lock(&vi_file_lock);
+-	atomic_dec(&dev_open_cnt);
++	vdev = container_of(inode->i_cdev, struct cvi_vi_dev, cdev);
+ 
+-	if (!atomic_read(&dev_open_cnt)) {
+-		struct cvi_vi_dev *vdev;
++	mutex_lock(&vdev->stream_lock);
+ 
+-		vdev = container_of(inode->i_cdev, struct cvi_vi_dev, cdev);
++	atomic_dec(&dev_open_cnt);
+ 
++	if (!atomic_read(&dev_open_cnt)) {
+ 		_isp_snr_cfg_reset(false);
+ 		_vi_sdk_release(vdev);
+ 		_vi_release_op(vdev);
+@@ -6409,7 +6414,7 @@ int vi_release(struct inode *inode, struct file *file)
+ 		vi_pr(VI_INFO, "-\n");
+ 	}
+ 
+-	mutex_unlock(&vi_file_lock);
++	mutex_unlock(&vdev->stream_lock);
+ 
+ 	return ret;
+ }
+diff --git a/interdrv/vi/chip/cv181x/vi_defines.h b/interdrv/vi/chip/cv181x/vi_defines.h
+index 8cd7810..3ed8417 100644
+--- a/interdrv/vi/chip/cv181x/vi_defines.h
++++ b/interdrv/vi/chip/cv181x/vi_defines.h
+@@ -9,6 +9,7 @@
+ #include <linux/interrupt.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
++#include <linux/mutex.h>
+ #include <linux/proc_fs.h>
+ #include <linux/seq_file.h>
+ 
+@@ -99,6 +100,7 @@ struct cvi_vi_dev {
+ 	struct completion		tpu_done[ISP_PRERAW_VIRT_MAX];
+ 	wait_queue_head_t		ai_isp_wait_q[ISP_PRERAW_VIRT_MAX];
+ 	struct vi_thread_attr		vi_th[E_VI_TH_MAX];
++	struct mutex			stream_lock; /* open, release, start, stop */
+ };
+ 
+ #ifdef __cplusplus
+diff --git a/interdrv/vi/chip/cv181x/vi_sdk_layer.c b/interdrv/vi/chip/cv181x/vi_sdk_layer.c
+index 3fe7c1e..aa14408 100644
+--- a/interdrv/vi/chip/cv181x/vi_sdk_layer.c
++++ b/interdrv/vi/chip/cv181x/vi_sdk_layer.c
+@@ -1280,13 +1280,16 @@ long vi_sdk_ctrl(struct cvi_vi_dev *vdev, struct vi_ext_control *p)
+ 	}
+ 	case VI_SDK_ENABLE_CHN:
+ 	{
++		mutex_lock(&vdev->stream_lock);
+ 		rc = vi_get_ion_buf(vdev);
+ 		if (rc != CVI_SUCCESS) {
++			mutex_unlock(&vdev->stream_lock);
+ 			vi_pr(VI_ERR, "VI getIonBuf is failed\n");
+ 			break;
+ 		}
+ 
+ 		rc = vi_enable_chn(0);
++		mutex_unlock(&vdev->stream_lock);
+ 		if (rc != CVI_SUCCESS) {
+ 			vi_pr(VI_ERR, "VI enable chn is failed\n");
+ 		}
+@@ -1295,13 +1298,16 @@ long vi_sdk_ctrl(struct cvi_vi_dev *vdev, struct vi_ext_control *p)
+ 	}
+ 	case VI_SDK_DISABLE_CHN:
+ 	{
++		mutex_lock(&vdev->stream_lock);
+ 		rc = vi_disable_chn(0);
+ 		if (rc != CVI_SUCCESS) {
++			mutex_unlock(&vdev->stream_lock);
+ 			vi_pr(VI_ERR, "VI disable chn is failed\n");
+ 			break;
+ 		}
+ 
+ 		rc = vi_free_ion_buf(vdev);
++		mutex_unlock(&vdev->stream_lock);
+ 		if (rc != CVI_SUCCESS) {
+ 			vi_pr(VI_ERR, "VI freeIonBuf is failed\n");
+ 		}
+diff --git a/interdrv/vi/common/vi_core.c b/interdrv/vi/common/vi_core.c
+index f63077c..ea83d25 100644
+--- a/interdrv/vi/common/vi_core.c
++++ b/interdrv/vi/common/vi_core.c
+@@ -201,6 +201,7 @@ static int vi_core_probe(struct platform_device *pdev)
+ 
+ 	dev->dev = &pdev->dev;
+ 	dev_set_drvdata(&pdev->dev, dev);
++	mutex_init(&dev->stream_lock);
+ 
+ 	/* IP register base address */
+ 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+@@ -310,7 +311,9 @@ static int __maybe_unused vi_pm_suspend(struct device *dev)
+ 	struct platform_device *pdev = to_platform_device(dev);
+ 	struct cvi_vi_dev *vdev = dev_get_drvdata(&pdev->dev);
+ 	dev_info(&pdev->dev, "vi suspend start\n");
++	mutex_lock(&vdev->stream_lock);
+ 	vi_suspend(vdev);
++	mutex_unlock(&vdev->stream_lock);
+ 	dev_info(&pdev->dev, "vi suspend end\n");
+ 	return 0;
+ }
+@@ -320,7 +323,9 @@ static int __maybe_unused vi_pm_resume(struct device *dev)
+ 	struct platform_device *pdev = to_platform_device(dev);
+ 	struct cvi_vi_dev *vdev = dev_get_drvdata(&pdev->dev);
+ 	dev_info(&pdev->dev, "vi resume start\n");
++	mutex_lock(&vdev->stream_lock);
+ 	vi_resume(vdev);
++	mutex_unlock(&vdev->stream_lock);
+ 	dev_info(&pdev->dev, "vi resume end\n");
+ 	return 0;
+ }

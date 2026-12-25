@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 15:52:54 +0100
+Subject: [PATCH] vc_drv: set the thread priorities without the caller's rights
+
+The bind mode handler and the slice buffer thread of the
+encoder get their real-time priority with sched_setscheduler(). That checks
+the rights of the current process, which is the one that called the ioctl.
+For a process without CAP_SYS_NICE the call fails with -EPERM, the result was
+ignored, and the thread kept running as an ordinary one.
+
+Use sched_setscheduler_nocheck(), which is meant for threads that the kernel
+makes itself, and log a failure.
+---
+ interdrv/cvi_vc_drv/module/src/cvi_venc.c | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/interdrv/cvi_vc_drv/module/src/cvi_venc.c b/interdrv/cvi_vc_drv/module/src/cvi_venc.c
+index 82084e5c4495..7e0b5729abad 100644
+--- a/interdrv/cvi_vc_drv/module/src/cvi_venc.c
++++ b/interdrv/cvi_vc_drv/module/src/cvi_venc.c
+@@ -3137,7 +3137,9 @@ CVI_S32 CVI_VENC_StartRecvFrame(VENC_CHN VeChn,
+ 			if (sched_setattr_nocheck(pVbCtx->thread, &param))
+ 				pr_warn("cvi venc: failed to set worker RT priority\n");
+ #else
+-			sched_setscheduler(pVbCtx->thread, SCHED_RR, &param);
++			/* not the caller's rights: it may be unprivileged */
++			if (sched_setscheduler_nocheck(pVbCtx->thread, SCHED_RR, &param))
++				pr_warn("cvi venc: failed to set worker RT priority\n");
+ #endif
+ 			SEMA_POST(&pChnVars->sem_send);
+ 		}
+@@ -7003,7 +7005,8 @@ CVI_S32 cvi_VENC_CB_SendFrame(CVI_S32 VpssGrp, CVI_S32 VpssChn, CVI_S32 VpssChn1
+ 				if (sched_setattr_nocheck(pSbmHandle->pSBMSendFrameThread, &param))
+ 					pr_warn("cvi venc: failed to set worker RT priority\n");
+ #else
+-				sched_setscheduler(pSbmHandle->pSBMSendFrameThread, SCHED_RR, &param);
++				if (sched_setscheduler_nocheck(pSbmHandle->pSBMSendFrameThread, SCHED_RR, &param))
++					pr_warn("cvi venc: failed to set worker RT priority\n");
+ #endif
+ 
+ 			}

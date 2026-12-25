@@ -1,0 +1,33 @@
+From 5afd343f2790e5cd876716f22b0c4202621e526e Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:46:05 +0100
+Subject: [PATCH] vc_drv: report JPEG poll readiness from the JPU interrupt
+ flag
+
+Port of patch 5 of nanokvm-vc-driver-v2. The module shipped with 5.10.4
+reports a JPEG or MJPEG channel readable when the JPU interrupt flag is
+set, not when a frame was sent. H.264 and H.265 are unchanged.
+---
+ interdrv/cvi_vc_drv/cvi_vc_drv.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/interdrv/cvi_vc_drv/cvi_vc_drv.c b/interdrv/cvi_vc_drv/cvi_vc_drv.c
+index b5c8ba8..0d4493a 100644
+--- a/interdrv/cvi_vc_drv/cvi_vc_drv.c
++++ b/interdrv/cvi_vc_drv/cvi_vc_drv.c
+@@ -1336,9 +1336,13 @@ static unsigned int cvi_vc_drv_poll(struct file *filp,
+ 
+ 	CVI_VENC_GetChnAttr(minor, &stChnAttr);
+ 
++	/* As in the 5.10.4 module: JPEG readiness is the JPU interrupt flag. */
+ 	if ((stChnAttr.stVencAttr.enType == PT_JPEG ||
+-	     stChnAttr.stVencAttr.enType == PT_MJPEG ||
+-	     stChnAttr.stVencAttr.enType == PT_H265 ||
++	     stChnAttr.stVencAttr.enType == PT_MJPEG) &&
++	    jpu_get_interrupt_flag(minor))
++		mask |= POLLIN | POLLRDNORM;
++
++	if ((stChnAttr.stVencAttr.enType == PT_H265 ||
+ 	     stChnAttr.stVencAttr.enType == PT_H264)
+ 		 && (cviGetLeftStreamFrames(minor) > 0)) {
+ 		mask |= POLLIN | POLLRDNORM;

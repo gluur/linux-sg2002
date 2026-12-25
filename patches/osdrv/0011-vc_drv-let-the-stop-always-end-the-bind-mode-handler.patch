@@ -1,0 +1,84 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 15:53:00 +0100
+Subject: [PATCH] vc_drv: let the stop always end the bind mode handler
+
+CVI_VENC_StopRecvFrame() posted sem_release before it cleared bChnEnable. The
+handler has the higher priority and runs inside that post. With another
+picture queued it could encode it while bChnEnable was still set, use up no
+further token and wait for a release that never comes, with
+kthread_stop() waiting for the handler. Clear bChnEnable first.
+
+The handler also ends by itself, after an encoder error, after an unbind or
+after the requested number of pictures. The stop then called kthread_stop() on
+a task that may have been freed. Hold a reference to the task from the start
+to the stop.
+
+If the handler can not be created or set up, leave no error pointer behind for the stop,
+and leave bind mode, so that a later start tries again.
+---
+ interdrv/cvi_vc_drv/module/src/cvi_venc.c | 25 +++++++++++++++++++++--
+ 1 file changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/interdrv/cvi_vc_drv/module/src/cvi_venc.c b/interdrv/cvi_vc_drv/module/src/cvi_venc.c
+index cd0bec2f4423..c7a8254d822c 100644
+--- a/interdrv/cvi_vc_drv/module/src/cvi_venc.c
++++ b/interdrv/cvi_vc_drv/module/src/cvi_venc.c
+@@ -11,6 +11,7 @@
+ #include <linux/version.h>
+ #include <linux/vb_uapi.h>
+ #include <linux/kthread.h>
++#include <linux/sched/task.h>
+ #include <uapi/linux/sched/types.h>
+ #include "cvi_vc_drv_proc.h"
+ #include "cvi_vc_drv.h"
+@@ -3119,6 +3120,12 @@ CVI_S32 CVI_VENC_StartRecvFrame(VENC_CHN VeChn,
+ 					(CVI_VOID *)&bAsyncEn);
+ 				if (s32Ret != CVI_SUCCESS) {
+ 					CVI_VENC_ERR("CVI_H26X_OP_SET_ASYNC_ENABLE, %d\n", s32Ret);
++					/* it has not run yet and never will */
++					if (!IS_ERR(pVbCtx->thread))
++						kthread_stop(pVbCtx->thread);
++					pVbCtx->thread = NULL;
++					pChnHandle->bChnEnable = CVI_FALSE;
++					pVbCtx->currBindMode = CVI_FALSE;
+ 					return -1;
+ 				}
+ 			} else {
+@@ -3132,8 +3139,15 @@ CVI_S32 CVI_VENC_StartRecvFrame(VENC_CHN VeChn,
+ 					"failed to create venc binde mode thread for chn %d\n",
+ 					VeChn);
+ 				pVbCtx->thread = NULL;
++				pChnHandle->bChnEnable = CVI_FALSE;
++				pVbCtx->currBindMode = CVI_FALSE;
+ 				return CVI_FAILURE;
+ 			}
++			/*
++			 * The handler can end by itself, after an error or an
++			 * unbind. Keep its task for kthread_stop().
++			 */
++			get_task_struct(pVbCtx->thread);
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0))
+ 			if (sched_setattr_nocheck(pVbCtx->thread, &param))
+ 				pr_warn("cvi venc: failed to set worker RT priority\n");
+@@ -3176,11 +3190,18 @@ CVI_S32 CVI_VENC_StopRecvFrame(VENC_CHN VeChn)
+ 	pVbCtx = pChnHandle->pVbCtx;
+ 
+ 	if (IF_WANNA_DISABLE_BIND_MODE()) {
+-		SEMA_POST(&pChnVars->sem_release);
++		/*
++		 * NanoKVM: clear bChnEnable before waking the handler. It has
++		 * the higher priority, so it runs inside SEMA_POST(); with
++		 * bChnEnable still set it would encode one more picture and
++		 * wait for a release that never comes.
++		 */
+ 		pChnHandle->bChnEnable = CVI_FALSE;
++		SEMA_POST(&pChnVars->sem_release);
+ 		SEMA_POST(&pVbCtx->vb_jobs.sem);
+-		if (pVbCtx->thread != NULL) {
++		if (pVbCtx->thread) {
+ 			kthread_stop(pVbCtx->thread);
++			put_task_struct(pVbCtx->thread);
+ 			pVbCtx->thread = NULL;
+ 		}
+ 		pVbCtx->currBindMode = CVI_FALSE;

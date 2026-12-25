@@ -1,0 +1,27 @@
+From 70b78c7ad9d2f5c3e810b457a5ae202aadb0c3f6 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:46:06 +0100
+Subject: [PATCH] vc_drv: set the module version to nanokvm-vc-driver-v2
+
+Port of patch 14. User space reads the version to know that a failed
+encoder create returns an error and leaves no channel behind.
+---
+ interdrv/cvi_vc_drv/cvi_vc_drv.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/interdrv/cvi_vc_drv/cvi_vc_drv.c b/interdrv/cvi_vc_drv/cvi_vc_drv.c
+index 0d4493a..3bfcd3f 100644
+--- a/interdrv/cvi_vc_drv/cvi_vc_drv.c
++++ b/interdrv/cvi_vc_drv/cvi_vc_drv.c
+@@ -1833,6 +1833,11 @@ static void __exit cvi_vc_drv_exit(void)
+ MODULE_AUTHOR("CVITEKVCODEC Inc.");
+ MODULE_DESCRIPTION("CVITEK VC linux driver");
+ MODULE_LICENSE("GPL");
++/*
++ * /sys/module/soph_vc_driver/version: a failed encoder create returns an
++ * error and leaves no channel behind.
++ */
++MODULE_VERSION("nanokvm-vc-driver-v2");
+ 
+ module_init(cvi_vc_drv_init);
+ module_exit(cvi_vc_drv_exit);

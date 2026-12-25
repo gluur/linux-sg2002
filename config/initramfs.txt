@@ -1,0 +1,5 @@
+# Almost empty on purpose. Without /init the kernel itself mounts the partition
+# named by root= in U-Boot's command line and starts /sbin/init there.
+dir /dev 755 0 0
+nod /dev/console 600 0 0 c 5 1
+dir /root 700 0 0

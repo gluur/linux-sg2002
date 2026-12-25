@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:21:22 +0100
+Subject: [PATCH] vc_drv: give a JPEG interface function a prototype
+
+The kernel makes the missing prototype an error, and only Clang reports it
+for a definition.
+---
+ interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c b/interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c
+index df6d1f27561c..4b6ef444bda6 100644
+--- a/interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c
++++ b/interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c
+@@ -406,7 +406,7 @@ int jdi_release(void)
+ 	return 0;
+ }
+ 
+-jpu_instance_pool_t *jdi_get_instance_pool()
++jpu_instance_pool_t *jdi_get_instance_pool(void)
+ {
+ 	jpudrv_buffer_t jdb = { 0 };
+ 	jdi_info_t *jdi = &s_jdi_info[0];

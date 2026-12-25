@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:09:46 +0100
+Subject: [PATCH] vi: remove an endless loop after kthread_stop
+
+kthread_stop() returns when the thread is gone. The loop after it could
+then only end at once or never.
+---
+ interdrv/vi/chip/cv181x/vi.c | 11 ++---------
+ 1 file changed, 2 insertions(+), 9 deletions(-)
+
+diff --git a/interdrv/vi/chip/cv181x/vi.c b/interdrv/vi/chip/cv181x/vi.c
+index 5fd7a16..765e8de 100644
+--- a/interdrv/vi/chip/cv181x/vi.c
++++ b/interdrv/vi/chip/cv181x/vi.c
+@@ -4861,15 +4861,8 @@ void vi_destory_thread(struct cvi_vi_dev *vdev, enum E_VI_TH th_id)
+ 	}
+ 
+ 	if (vdev->vi_th[th_id].w_thread != NULL) {
+-		int ret;
+-
+-		ret = kthread_stop(vdev->vi_th[th_id].w_thread);
+-		if (!ret) {
+-			while (atomic_read(&vdev->vi_th[th_id].thread_exit) == 0) {
+-				pr_info("wait for %s exit\n", vdev->vi_th[th_id].th_name);
+-				usleep_range(5 * 1000, 10 * 1000);
+-			}
+-		}
++		/* Returns only when the thread is gone. */
++		kthread_stop(vdev->vi_th[th_id].w_thread);
+ 		vdev->vi_th[th_id].w_thread = NULL;
+ 	}
+ }

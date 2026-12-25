@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 17:15:23 +0100
+Subject: [PATCH] aic8800: look for the firmware in /lib/firmware
+
+/usr/lib/firmware is the same directory only where /lib is a link to usr/lib.
+Alpine Linux has both.
+---
+ extdrv/wireless/aic8800/aic8800_bsp/Makefile | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/extdrv/wireless/aic8800/aic8800_bsp/Makefile b/extdrv/wireless/aic8800/aic8800_bsp/Makefile
+index f638338..1aafc32 100644
+--- a/extdrv/wireless/aic8800/aic8800_bsp/Makefile
++++ b/extdrv/wireless/aic8800/aic8800_bsp/Makefile
+@@ -2,7 +2,7 @@ CONFIG_SDIO_SUPPORT := y
+ CONFIG_SDIO_PWRCTRL := n
+ #CONFIG_AIC_FW_PATH = "/vendor/etc/firmware"
+ #CONFIG_AIC_FW_PATH = "/lib/firmware/aic8800D80"
+-CONFIG_AIC_FW_PATH = "/usr/lib/firmware/aic8800_sdio/aic8800_and_aic8800D80"
++CONFIG_AIC_FW_PATH = "/lib/firmware/aic8800_sdio/aic8800_and_aic8800D80"
+ export CONFIG_AIC_FW_PATH
+ ccflags-y += -DCONFIG_AIC_FW_PATH=\"$(CONFIG_AIC_FW_PATH)\"
+ 

@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:14:35 +0100
+Subject: [PATCH] kallsyms: leave out local labels
+
+LLD keeps the .L labels that riscv linker relaxation needs, 291524 of them in
+this kernel, and each became a kallsyms entry: 2 MB more in the image, and
+wrong function names in traces. System.map already leaves them out. The GNU
+linker drops them, so nothing changes there. This covers .LASANPC too.
+---
+ scripts/kallsyms.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/scripts/kallsyms.c b/scripts/kallsyms.c
+index 54ad86d13784..0815a5e1bc2e 100644
+--- a/scripts/kallsyms.c
++++ b/scripts/kallsyms.c
+@@ -108,7 +108,7 @@ static bool is_ignored_symbol(const char *name, char type)
+ 	/* Symbol names that begin with the following are ignored.*/
+ 	static const char * const ignored_prefixes[] = {
+ 		"$",			/* local symbols for ARM, MIPS, etc. */
+-		".LASANPC",		/* s390 kasan local symbols */
++		".L",			/* local labels, LLD keeps them for riscv */
+ 		"__crc_",		/* modversions */
+ 		"__efistub_",		/* arm64 EFI stub namespace */
+ 		"__kvm_nvhe_",		/* arm64 non-VHE KVM namespace */

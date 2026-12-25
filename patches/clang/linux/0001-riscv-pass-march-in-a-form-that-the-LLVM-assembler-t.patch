@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:10:44 +0100
+Subject: [PATCH] riscv: pass -march in a form that the LLVM assembler takes
+
+Clang's own assembler refuses -Wa,-march= and does not know xtheadvector.
+From version 17 it needs zicsr and zifencei by name, like new binutils. No
+change for a build with GCC and binutils.
+---
+ arch/riscv/Kconfig  | 3 ++-
+ arch/riscv/Makefile | 8 +++++++-
+ 2 files changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/arch/riscv/Kconfig b/arch/riscv/Kconfig
+index c26ae78f634f..393130fc4ae3 100644
+--- a/arch/riscv/Kconfig
++++ b/arch/riscv/Kconfig
+@@ -385,7 +385,8 @@ config TOOLCHAIN_NEEDS_EXPLICIT_ZICSR_ZIFENCEI
+ 	def_bool y
+ 	# https://sourceware.org/git/?p=binutils-gdb.git;a=commit;h=aed44286efa8ae8717a77d94b51ac3614e2ca6dc
+ 	# https://gcc.gnu.org/git/?p=gcc.git;a=commit;h=98416dbb0a62579d4a7a4a76bab51b5b52fec2cd
+-	depends on AS_IS_GNU && AS_VERSION >= 23600
++	# Clang 17 and later need them in -march too, for its own assembler.
++	depends on (AS_IS_GNU && AS_VERSION >= 23600) || (AS_IS_LLVM && AS_VERSION >= 170000)
+ 	help
+ 	  Binutils-2.38 and GCC-12.1.0 bumped the default ISA spec to the newer
+ 	  20191213 version, which moves some instructions from the I extension to
+diff --git a/arch/riscv/Makefile b/arch/riscv/Makefile
+index affc3ff384eb..2523b005327c 100644
+--- a/arch/riscv/Makefile
++++ b/arch/riscv/Makefile
+@@ -77,10 +77,16 @@ KBUILD_AFLAGS += -Wa,-misa-spec=2.2
+ else
+ riscv-march-cflags-$(CONFIG_TOOLCHAIN_NEEDS_EXPLICIT_ZICSR_ZIFENCEI) := $(riscv-march-cflags-y)_zicsr_zifencei
+ riscv-march-aflags-$(CONFIG_TOOLCHAIN_NEEDS_EXPLICIT_ZICSR_ZIFENCEI) := $(riscv-march-aflags-y)_zicsr_zifencei
++ifndef CONFIG_AS_IS_LLVM
+ riscv-march-aflags-$(CONFIG_VECTOR_0_7)		:= $(riscv-march-aflags-y)_xtheadvector1p0
+ endif
++endif
+ 
+-KBUILD_CFLAGS += -march=$(riscv-march-cflags-y) -Wa,-march=$(riscv-march-aflags-y)
++KBUILD_CFLAGS += -march=$(riscv-march-cflags-y)
++# The LLVM assembler takes the ISA of the compiler for inline assembly.
++ifndef CONFIG_AS_IS_LLVM
++KBUILD_CFLAGS += -Wa,-march=$(riscv-march-aflags-y)
++endif
+ KBUILD_AFLAGS += -march=$(riscv-march-aflags-y)
+ 
+ KBUILD_CFLAGS += -mno-save-restore

@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:20:16 +0100
+Subject: [PATCH] sys: give sys_init and sys_exit a prototype
+
+The kernel makes the missing prototype an error, and only Clang reports it
+for a definition.
+---
+ interdrv/sys/common/sys.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/interdrv/sys/common/sys.c b/interdrv/sys/common/sys.c
+index d1a27f0950e2..a79342604e5f 100644
+--- a/interdrv/sys/common/sys.c
++++ b/interdrv/sys/common/sys.c
+@@ -294,7 +294,7 @@ static CVI_S32 sys_exit_user(struct cvi_sys_device *ndev, unsigned long arg)
+ 	return 0;
+ }
+ 
+-CVI_S32 sys_init()
++CVI_S32 sys_init(void)
+ {
+ 	sys_ctx_init();
+ #ifdef DRV_TEST
+@@ -303,7 +303,7 @@ CVI_S32 sys_init()
+ 	return 0;
+ }
+ 
+-CVI_S32 sys_exit()
++CVI_S32 sys_exit(void)
+ {
+ #ifdef DRV_TEST
+ 	sys_test_proc_deinit();

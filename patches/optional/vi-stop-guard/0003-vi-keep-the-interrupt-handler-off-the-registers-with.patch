@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:09:46 +0100
+Subject: [PATCH] vi: keep the interrupt handler off the registers with the
+ clocks off
+
+Disable the interrupt, which also waits for a running handler, before the
+clocks go off, and enable it after they are on. A stop does not mask the
+interrupts of the block in this version, so one could still arrive. The
+handler returns before its first register access while the clocks are off;
+this also covers the time before the first open.
+
+An open now fails when a clock cannot be switched on.
+---
+ interdrv/vi/chip/cv181x/vi.c         | 50 +++++++++++++++++++++++++---
+ interdrv/vi/chip/cv181x/vi.h         |  2 ++
+ interdrv/vi/chip/cv181x/vi_defines.h |  2 ++
+ interdrv/vi/common/vi_core.c         |  4 +++
+ 4 files changed, 54 insertions(+), 4 deletions(-)
+
+diff --git a/interdrv/vi/chip/cv181x/vi.c b/interdrv/vi/chip/cv181x/vi.c
+index f06aebb..8f1dbc3 100644
+--- a/interdrv/vi/chip/cv181x/vi.c
++++ b/interdrv/vi/chip/cv181x/vi.c
+@@ -5207,6 +5207,44 @@ EXIT:
+ }
+ #endif
+ 
++/*
++ * Switch the clocks on or off, with the interrupt disabled while they are
++ * off. Both may be called twice in a row. Call with stream_lock held.
++ */
++static int vi_hw_on(struct cvi_vi_dev *vdev)
++{
++	int rc = 0;
++
++	if (vdev->clk_on)
++		return 0;
++#ifndef FPGA_PORTING
++	rc = _vi_clk_ctrl(vdev, true);
++	if (rc)
++		return rc;
++#endif
++	WRITE_ONCE(vdev->clk_on, true);
++	if (vdev->irq_off) {
++		vdev->irq_off = false;
++		enable_irq(vdev->irq_num);
++	}
++
++	return rc;
++}
++
++static void vi_hw_off(struct cvi_vi_dev *vdev)
++{
++	if (!vdev->clk_on)
++		return;
++
++	/* Also waits for a handler that is running. */
++	disable_irq(vdev->irq_num);
++	vdev->irq_off = true;
++	WRITE_ONCE(vdev->clk_on, false);
++#ifndef FPGA_PORTING
++	_vi_clk_ctrl(vdev, false);
++#endif
++}
++
+ static void _vi_sdk_release(struct cvi_vi_dev *vdev)
+ {
+ 	u8 i = 0;
+@@ -5231,9 +5269,11 @@ static void _vi_release_op(struct cvi_vi_dev *vdev)
+ {
+ #ifndef FPGA_PORTING
+ 	u8 i = 0;
++#endif
+ 
+-	_vi_clk_ctrl(vdev, false);
++	vi_hw_off(vdev);
+ 
++#ifndef FPGA_PORTING
+ 	for (i = 0; i < gViCtx->total_dev_num; i++) {
+ 		vi_mac_clk_ctrl(vdev, i, false);
+ 	}
+@@ -6379,9 +6419,11 @@ int vi_open(struct inode *inode, struct file *file)
+ 
+ 	mutex_lock(&vdev->stream_lock);
+ 	if (!atomic_read(&dev_open_cnt)) {
+-#ifndef FPGA_PORTING
+-		_vi_clk_ctrl(vdev, true);
+-#endif
++		ret = vi_hw_on(vdev);
++		if (ret) {
++			mutex_unlock(&vdev->stream_lock);
++			return ret;
++		}
+ 		vi_init();
+ 
+ 		_vi_sw_init(vdev);
+diff --git a/interdrv/vi/chip/cv181x/vi.h b/interdrv/vi/chip/cv181x/vi.h
+index fcd031f..5cb4e9f 100644
+--- a/interdrv/vi/chip/cv181x/vi.h
++++ b/interdrv/vi/chip/cv181x/vi.h
+@@ -1538,6 +1538,8 @@ void isp_post_tasklet(unsigned long data);
+ static void _vi_sw_init(struct cvi_vi_dev *vdev);
+ #ifndef FPGA_PORTING
+ static int _vi_clk_ctrl(struct cvi_vi_dev *vdev, u8 enable);
++static int vi_hw_on(struct cvi_vi_dev *vdev);
++static void vi_hw_off(struct cvi_vi_dev *vdev);
+ #endif
+ static inline void vi_err_wake_up_th(struct cvi_vi_dev *vdev, enum cvi_isp_raw err_raw);
+ static inline void _post_rgbmap_update(struct isp_ctx *ctx, const enum cvi_isp_raw raw_num, const u32 frm_num);
+diff --git a/interdrv/vi/chip/cv181x/vi_defines.h b/interdrv/vi/chip/cv181x/vi_defines.h
+index 3ed8417..c135893 100644
+--- a/interdrv/vi/chip/cv181x/vi_defines.h
++++ b/interdrv/vi/chip/cv181x/vi_defines.h
+@@ -101,6 +101,8 @@ struct cvi_vi_dev {
+ 	wait_queue_head_t		ai_isp_wait_q[ISP_PRERAW_VIRT_MAX];
+ 	struct vi_thread_attr		vi_th[E_VI_TH_MAX];
+ 	struct mutex			stream_lock; /* open, release, start, stop */
++	bool				clk_on; /* registers may be used */
++	bool				irq_off; /* disable_irq() is in effect */
+ };
+ 
+ #ifdef __cplusplus
+diff --git a/interdrv/vi/common/vi_core.c b/interdrv/vi/common/vi_core.c
+index ea83d25..d25e78b 100644
+--- a/interdrv/vi/common/vi_core.c
++++ b/interdrv/vi/common/vi_core.c
+@@ -102,6 +102,10 @@ static irqreturn_t vi_core_isr(int irq, void *priv)
+ {
+ 	struct cvi_vi_dev *vdev = priv;
+ 
++	/* A register access with the clocks off can stall the bus. */
++	if (!READ_ONCE(vdev->clk_on))
++		return IRQ_NONE;
++
+ 	vi_irq_handler(vdev);
+ 
+ 	return IRQ_HANDLED;

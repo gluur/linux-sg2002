@@ -1,0 +1,31 @@
+From d2c97035ed88804236ce83c039ad67a698ec9777 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:46:05 +0100
+Subject: [PATCH] vc_drv: do not dereference NULL when a JPEG buffer is not in
+ the pool
+
+Port of patch 10 of nanokvm-vc-driver-v2. jdi_free_ion_memory() reads
+p_jdb->size, but p_jdb stays NULL when no pool entry matches.
+---
+ interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c b/interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c
+index eb9b7bb..df6d1f2 100644
+--- a/interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c
++++ b/interdrv/cvi_vc_drv/jpeg/jdi/linux/jdi.c
+@@ -1120,6 +1120,14 @@ int jdi_free_ion_memory(jpu_buffer_t *vb)
+ 		}
+ 	}
+ 
++	/* No pool entry matches when the open failed half-way. */
++	if (!p_jdb) {
++		JLOG(ERR, "Buffer not in the pool! phys_addr=0x%llx\n",
++		     (unsigned long long)vb->phys_addr);
++		jdi_unlock();
++		return -1;
++	}
++
+ 	if (!p_jdb->size) {
+ 		JLOG(ERR, "Invalid buffer to free! address=%p\n",
+ 		     p_jdb->virt_addr);

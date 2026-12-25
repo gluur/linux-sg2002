@@ -1,0 +1,27 @@
+From e0363d2f4b62e5219b05965ee74c79524f1b0bee Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:46:06 +0100
+Subject: [PATCH] cif: release the link 0 sensor reset GPIO on unload
+
+Port of patch 3 of the mipi-rx series. The line stayed requested after
+rmmod, so a later load failed the request and returned from _init_resource
+early, without installing the PHY reset controls.
+---
+ interdrv/cif/chip/cv181x/cif.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/interdrv/cif/chip/cv181x/cif.c b/interdrv/cif/chip/cv181x/cif.c
+index b3a1374..589dd39 100644
+--- a/interdrv/cif/chip/cv181x/cif.c
++++ b/interdrv/cif/chip/cv181x/cif.c
+@@ -3123,7 +3123,9 @@ static int _init_resource(struct platform_device *pdev)
+ 		if (link->snsr_rst_pin < 0)
+ 			break;
+ 
+-		if (gpio_request(link->snsr_rst_pin, "snsr-rst-gpio"))
++		/* devm, so unload releases it and a reload can take it again. */
++		if (devm_gpio_request(&pdev->dev, link->snsr_rst_pin,
++				      "snsr-rst-gpio"))
+ 			return 0;
+ 
+ 		dev_info(&pdev->dev, "rst_pin = %d, pol = %d\n",

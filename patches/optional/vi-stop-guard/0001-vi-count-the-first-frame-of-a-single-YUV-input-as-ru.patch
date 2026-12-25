@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:09:46 +0100
+Subject: [PATCH] vi: count the first frame of a single YUV input as running
+
+vi_start_streaming() marked the front end as running only with more than
+one input. With one YUV input the state stayed idle until the first frame
+was complete, so a stop during that frame did not wait, and a close could
+switch the clocks off while a frame was in progress.
+---
+ interdrv/vi/chip/cv181x/vi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/interdrv/vi/chip/cv181x/vi.c b/interdrv/vi/chip/cv181x/vi.c
+index c461e61..5f7edf2 100644
+--- a/interdrv/vi/chip/cv181x/vi.c
++++ b/interdrv/vi/chip/cv181x/vi.c
+@@ -3037,6 +3037,10 @@ static void _set_init_state(struct cvi_vi_dev *vdev, const enum cvi_isp_raw raw_
+ 			if (_is_fe_be_online(ctx) || _is_be_post_online(ctx))
+ 				atomic_set(&vdev->pre_fe_state[raw_num][chn_num], ISP_PRERAW_RUNNING);
+ 		}
++	} else if (ctx->isp_pipe_cfg[raw_num].is_yuv_bypass_path) {
++		/* The stop must also wait for the first frame of a single input. */
++		if (_is_fe_be_online(ctx) || _is_be_post_online(ctx))
++			atomic_set(&vdev->pre_fe_state[raw_num][chn_num], ISP_PRERAW_RUNNING);
+ 	}
+ }
+ 

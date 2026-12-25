@@ -1,0 +1,305 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:17:09 +0100
+Subject: [PATCH] interdrv: do not stop at Clang warnings
+
+The warning flags were chosen for GCC. Clang finds other things under -Wall
+-Wextra, in the kernel headers too. Keep the warnings, but only make them
+errors with GCC.
+---
+ interdrv/base/Makefile          | 2 +-
+ interdrv/cif/Makefile           | 2 +-
+ interdrv/clock_cooling/Makefile | 2 +-
+ interdrv/cvi_vc_drv/Makefile    | 2 +-
+ interdrv/dwa/Makefile           | 2 +-
+ interdrv/fast_image/Makefile    | 2 +-
+ interdrv/fb/Makefile            | 2 +-
+ interdrv/ive/Makefile           | 2 +-
+ interdrv/jpeg/Makefile          | 2 +-
+ interdrv/rgn/Makefile           | 2 +-
+ interdrv/rtc/Makefile           | 2 +-
+ interdrv/rtos_cmdqu/Makefile    | 2 +-
+ interdrv/saradc/Makefile        | 2 +-
+ interdrv/snsr_i2c/Makefile      | 2 +-
+ interdrv/sys/Makefile           | 2 +-
+ interdrv/vcodec/Makefile        | 2 +-
+ interdrv/vi/Makefile            | 2 +-
+ interdrv/vo/Makefile            | 2 +-
+ interdrv/vpss/Makefile          | 2 +-
+ interdrv/wdt/Makefile           | 2 +-
+ interdrv/wiegand/Makefile       | 2 +-
+ 21 files changed, 21 insertions(+), 21 deletions(-)
+
+diff --git a/interdrv/base/Makefile b/interdrv/base/Makefile
+index a43266a7049e..7f01bdc088e8 100644
+--- a/interdrv/base/Makefile
++++ b/interdrv/base/Makefile
+@@ -31,7 +31,7 @@ endif
+ 
+ ccflags-y += $(INTRERDRV_FLAGS)
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../sys/Module.symvers
+ 
+diff --git a/interdrv/cif/Makefile b/interdrv/cif/Makefile
+index 1d0dc90d8fc2..9e1efa8adf42 100644
+--- a/interdrv/cif/Makefile
++++ b/interdrv/cif/Makefile
+@@ -19,7 +19,7 @@ export FPGA_PORTING := true
+ ccflags-y += -DFPGA_PORTING
+ endif
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ KBUILD_EXTRA_SYMBOLS = $(PWD)/../base/Module.symvers
+ else
+diff --git a/interdrv/clock_cooling/Makefile b/interdrv/clock_cooling/Makefile
+index 79b9f911c591..c870705b4002 100644
+--- a/interdrv/clock_cooling/Makefile
++++ b/interdrv/clock_cooling/Makefile
+@@ -9,7 +9,7 @@ endif
+ 
+ ccflags-y += -I$(src) -I$(src)/$(CVIARCH_L)
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ soph_clock_cooling-objs = $(CVIARCH_L)/clock_cooling.o
+ 
+diff --git a/interdrv/cvi_vc_drv/Makefile b/interdrv/cvi_vc_drv/Makefile
+index ee9170c96325..66a4e3b23774 100644
+--- a/interdrv/cvi_vc_drv/Makefile
++++ b/interdrv/cvi_vc_drv/Makefile
+@@ -99,7 +99,7 @@ ccflags-y += -I$(PWD)/../include/
+ ccflags-y += -DUSE_KERNEL_MODE -DCVI_H26X_USE_ION_MEM -DCVI_JPG_USE_ION_MEM -DBITSTREAM_ION_CACHED_MEM -DMJPEG_INTERFACE_API -DCVI_H26X_ES_BUFFER_QUEUE_ENABLE -DCVI_H26X_USE_ION_FW_BUFFER -DENV_SET_ADDR_REMAP
+ #ccflags-y += -DVC_DRIVER_TEST
+ ccflags-y += -DENABLE_DEC
+-ccflags-y += -Werror
++ccflags-y += $(if $(CONFIG_CC_IS_CLANG),,-Werror)
+ 
+ ccflags-y += -DLOG_WITH_FUNC_NAME
+ # ccflags-y += -DVC_DEBUG_BASIC_LEVEL
+diff --git a/interdrv/dwa/Makefile b/interdrv/dwa/Makefile
+index c03f2897430b..668235a8dded 100644
+--- a/interdrv/dwa/Makefile
++++ b/interdrv/dwa/Makefile
+@@ -20,7 +20,7 @@ ccflags-y += -I$(PWD)/../sys/common/ -I$(PWD)/../sys/common/uapi
+ ccflags-y += -I$(srctree)/drivers/tee
+ ccflags-y += -I$(srctree)/drivers/staging/android
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ KBUILD_EXTRA_SYMBOLS = $(PWD)/../base/Module.symvers
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../sys/Module.symvers
+diff --git a/interdrv/fast_image/Makefile b/interdrv/fast_image/Makefile
+index 3ca61772d3ae..dce378e7534c 100644
+--- a/interdrv/fast_image/Makefile
++++ b/interdrv/fast_image/Makefile
+@@ -18,7 +18,7 @@ ccflags-y += -I$(PWD)/../base/chip/$(CVIARCH_L)
+ 
+ ccflags-y += -I$(PWD)/../sys/common/ -I$(PWD)/../sys/common/uapi
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ KBUILD_EXTRA_SYMBOLS = $(PWD)/../rtos_cmdqu/Module.symvers
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../sys/Module.symvers
+diff --git a/interdrv/fb/Makefile b/interdrv/fb/Makefile
+index ed86c83e0c66..b3f9abff3008 100644
+--- a/interdrv/fb/Makefile
++++ b/interdrv/fb/Makefile
+@@ -16,7 +16,7 @@ ccflags-y += -I$(PWD)/../include/common/uapi/
+ ccflags-y += -I$(PWD)/../include/chip/$(CVIARCH_L)/uapi/
+ ccflags-y += -I$(PWD)/../include/common/kapi/
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../base/Module.symvers
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../vpss/Module.symvers
+diff --git a/interdrv/ive/Makefile b/interdrv/ive/Makefile
+index 6a6b096537c7..e83b613bcb2e 100644
+--- a/interdrv/ive/Makefile
++++ b/interdrv/ive/Makefile
+@@ -16,7 +16,7 @@ ccflags-y += -I$(src)/common -I$(src)/hal/$(CVIARCH_L) -I$(src)/hal/$(CVIARCH_L)
+ ccflags-y += -I$(PWD)/../base/ -I$(srctree)/drivers/staging/android
+ ccflags-y += -I$(PWD)/../base/chip/$(CVIARCH_L)
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../sys/Module.symvers
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../base/Module.symvers
+diff --git a/interdrv/jpeg/Makefile b/interdrv/jpeg/Makefile
+index b3073883075c..144c2f4bf8db 100644
+--- a/interdrv/jpeg/Makefile
++++ b/interdrv/jpeg/Makefile
+@@ -14,7 +14,7 @@ else
+   DEBFLAGS = # Optimization is selected by platform KCFLAGS.
+ endif
+ 
+-ccflags-y += $(DEBFLAGS) -I$(PWD) -D$(SUB_TYPE) -DUSE_KERNEL_MODE -Wno-date-time -Werror
++ccflags-y += $(DEBFLAGS) -I$(PWD) -D$(SUB_TYPE) -DUSE_KERNEL_MODE -Wno-date-time $(if $(CONFIG_CC_IS_CLANG),,-Werror)
+ 
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../vcodec/Module.symvers
+ 
+diff --git a/interdrv/rgn/Makefile b/interdrv/rgn/Makefile
+index f4ec7e6947fc..d90c0b66dab0 100644
+--- a/interdrv/rgn/Makefile
++++ b/interdrv/rgn/Makefile
+@@ -3,7 +3,7 @@ PWD := $(shell pwd)/$(src)
+ endif
+ include $(PWD)/../Makefile.interdrv.param
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ ifneq ($(KERNELRELEASE),)
+ include $(PWD)/chip/$(CVIARCH_L)/chip.mk
+diff --git a/interdrv/rtc/Makefile b/interdrv/rtc/Makefile
+index 5e19d1269a77..977b5e796495 100644
+--- a/interdrv/rtc/Makefile
++++ b/interdrv/rtc/Makefile
+@@ -9,7 +9,7 @@ soph_rtc-objs = $(RTC_PATH)/cvi_rtc.o
+ 
+ obj-m += soph_rtc.o
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ all:
+ 	$(MAKE) ARCH=${ARCH} -C $(KERNEL_DIR) M=$(PWD) modules
+diff --git a/interdrv/rtos_cmdqu/Makefile b/interdrv/rtos_cmdqu/Makefile
+index 399cfbd41c1b..04ccfc94d5ff 100644
+--- a/interdrv/rtos_cmdqu/Makefile
++++ b/interdrv/rtos_cmdqu/Makefile
+@@ -8,7 +8,7 @@ include $(PWD)/../Makefile.interdrv.param
+ ccflags-y += -I$(src)
+ ccflags-y += -I$(PWD)/../include/common/kapi/
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ soph_rtos_cmdqu-objs =  rtos_cmdqu.o rtos_cmdqu_cb.o cvi_spinlock.o
+ 
+diff --git a/interdrv/saradc/Makefile b/interdrv/saradc/Makefile
+index c0810b5d55ad..dc4820362d05 100644
+--- a/interdrv/saradc/Makefile
++++ b/interdrv/saradc/Makefile
+@@ -11,7 +11,7 @@ obj-m += soph_saradc.o
+ 
+ ccflags-y += -I$(PWD)/common/
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ all:
+ 	$(MAKE) ARCH=${ARCH} -C $(KERNEL_DIR) M=$(PWD) modules
+diff --git a/interdrv/snsr_i2c/Makefile b/interdrv/snsr_i2c/Makefile
+index 0b12082c449d..9fd714a86e98 100644
+--- a/interdrv/snsr_i2c/Makefile
++++ b/interdrv/snsr_i2c/Makefile
+@@ -11,7 +11,7 @@ obj-m += soph_snsr_i2c.o
+ ccflags-y += -I$(PWD)/chip/$(CVIARCH_L)/ -I$(PWD)/common/ -I$(PWD)/../include/chip/$(CVIARCH_L)/uapi
+ ccflags-y += -I$(PWD)/../include/common/kapi/
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ KBUILD_EXTRA_SYMBOLS = $(PWD)/../base/Module.symvers
+ else
+diff --git a/interdrv/sys/Makefile b/interdrv/sys/Makefile
+index a667748d6587..bbc17a565379 100644
+--- a/interdrv/sys/Makefile
++++ b/interdrv/sys/Makefile
+@@ -16,7 +16,7 @@ ccflags-y += -I$(src)/../base/mw/ \
+ 
+ ccflags-y += $(INTRERDRV_FLAGS)
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ obj-m += soph_sys.o
+ soph_sys-y += common/sys.o \
+diff --git a/interdrv/vcodec/Makefile b/interdrv/vcodec/Makefile
+index 1d4024070a23..abe4451b20b5 100644
+--- a/interdrv/vcodec/Makefile
++++ b/interdrv/vcodec/Makefile
+@@ -7,7 +7,7 @@ HAL_PATH = hal/$(CVIARCH_L)
+ 
+ ccflags-y += -I$(PWD)/../include/common/uapi/ -I$(PWD)/../include/chip/$(CVIARCH_L)/uapi/
+ ccflags-y += -I$(PWD)/../include/common/kapi/
+-ccflags-y += -I$(PWD) -DCNM_FPGA_PCI_INTERFACE -DCVI_H26X_USE_ION_FW_BUFFER -DUSE_KERNEL_MODE -Wno-date-time -Werror
++ccflags-y += -I$(PWD) -DCNM_FPGA_PCI_INTERFACE -DCVI_H26X_USE_ION_FW_BUFFER -DUSE_KERNEL_MODE -Wno-date-time $(if $(CONFIG_CC_IS_CLANG),,-Werror)
+ 
+ ifeq ($(OSDRV_IN_TREE),)
+ PWD	:= $(shell pwd)
+diff --git a/interdrv/vi/Makefile b/interdrv/vi/Makefile
+index fd14bf2f9d48..17643d665c14 100644
+--- a/interdrv/vi/Makefile
++++ b/interdrv/vi/Makefile
+@@ -27,7 +27,7 @@ endif
+ # for isp porting test
+ # ccflags-y += -DPORTING_TEST
+ 
+-ccflags-y += -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y += -Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ KBUILD_EXTRA_SYMBOLS = $(PWD)/../base/Module.symvers
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../sys/Module.symvers
+diff --git a/interdrv/vo/Makefile b/interdrv/vo/Makefile
+index ac252272f9c1..953a9511a85d 100644
+--- a/interdrv/vo/Makefile
++++ b/interdrv/vo/Makefile
+@@ -12,7 +12,7 @@ soph_vo-objs += common/vo_rgn_ctrl.o
+ obj-m += soph_vo.o
+ obj-m += soph_mipi_tx.o
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ ccflags-y += -I$(PWD)/chip/$(CVIARCH_L)/ -I$(PWD)/common/
+ ccflags-y += -I$(PWD)/../include/common/uapi/ -I$(PWD)/../include/chip/$(CVIARCH_L)/uapi/
+diff --git a/interdrv/vpss/Makefile b/interdrv/vpss/Makefile
+index ab8dc57cc265..04475175bf01 100644
+--- a/interdrv/vpss/Makefile
++++ b/interdrv/vpss/Makefile
+@@ -23,7 +23,7 @@ ccflags-y += -I$(PWD)/../sys/common/ -I$(PWD)/../sys/common/uapi
+ ccflags-y += -I$(srctree)/drivers/tee
+ ccflags-y += -I$(srctree)/drivers/staging/android
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ KBUILD_EXTRA_SYMBOLS = $(PWD)/../base/Module.symvers
+ KBUILD_EXTRA_SYMBOLS += $(PWD)/../sys/Module.symvers
+diff --git a/interdrv/wdt/Makefile b/interdrv/wdt/Makefile
+index 547c4c687da9..314a8fbf2950 100644
+--- a/interdrv/wdt/Makefile
++++ b/interdrv/wdt/Makefile
+@@ -9,7 +9,7 @@ soph_wdt-objs = $(WDT_PATH)/cvi_wdt.o
+ 
+ obj-m += soph_wdt.o
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ all:
+ 	$(MAKE) ARCH=${ARCH} -C $(KERNEL_DIR) M=$(PWD) modules
+diff --git a/interdrv/wiegand/Makefile b/interdrv/wiegand/Makefile
+index 5d1a4654f130..3a6bc3c7ae74 100644
+--- a/interdrv/wiegand/Makefile
++++ b/interdrv/wiegand/Makefile
+@@ -9,7 +9,7 @@ endif
+ 
+ ccflags-y += -I$(src)
+ 
+-ccflags-y +=-Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
++ccflags-y +=-Wall -Wextra $(if $(CONFIG_CC_IS_CLANG),,-Werror) -Wno-unused-parameter -Wno-sign-compare -Wno-type-limits
+ 
+ soph_wiegand-objs := cvi_wiegand.o
+ obj-m += soph_wiegand.o

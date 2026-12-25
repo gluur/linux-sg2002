@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:10:44 +0100
+Subject: [PATCH] riscv: encode the vector 0.7 instructions for the LLVM
+ assembler
+
+The C906 has vector 0.7, which LLVM does not assemble. Without this, vsetvli
+would become the vector 1.0 instruction. The words are those of the GNU
+assembler for the same source.
+---
+ arch/riscv/kernel/vector.S | 52 +++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 51 insertions(+), 1 deletion(-)
+
+diff --git a/arch/riscv/kernel/vector.S b/arch/riscv/kernel/vector.S
+index c88189c0d8df..620226f36bd3 100644
+--- a/arch/riscv/kernel/vector.S
++++ b/arch/riscv/kernel/vector.S
+@@ -20,7 +20,57 @@
+ #include <asm/csr.h>
+ #include <asm/asm-offsets.h>
+ 
+-#if (defined(CONFIG_VECTOR_0_7) && defined(CONFIG_TOOLCHAIN_NEEDS_EXPLICIT_ZICSR_ZIFENCEI))
++#if defined(CONFIG_VECTOR_0_7) && defined(CONFIG_AS_IS_LLVM)
++/*
++ * The LLVM assembler does not know vector 0.7, and its vsetvli is the one of
++ * vector 1.0 with another encoding. Emit the words that binutils makes for the
++ * forms used below; any other form is an error.
++ */
++.macro th_vmem word:req, vd:req, base:req
++.ifnc \base, (a0)
++.error "th_vmem: the base must be (a0)"
++.endif
++.ifc \vd, v0
++	.4byte	\word
++.else
++.ifc \vd, v8
++	.4byte	\word | (8 << 7)
++.else
++.ifc \vd, v16
++	.4byte	\word | (16 << 7)
++.else
++.ifc \vd, v24
++	.4byte	\word | (24 << 7)
++.else
++.error "th_vmem: unknown register"
++.endif
++.endif
++.endif
++.endif
++.endm
++.macro th_vsb_v vd:req, base:req
++	th_vmem	0x02050027, \vd, \base
++.endm
++.macro th_vlb_v vd:req, base:req
++	th_vmem	0x12050007, \vd, \base
++.endm
++.macro th_vsetvli rd:req, rs:req, sew:req, lmul:req
++.ifnc \rd\rs\sew\lmul, t0x0e8m8
++.error "th_vsetvli: unknown form"
++.endif
++	.4byte	0x003072d7
++.endm
++.macro th_vsetvl rd:req, rs1:req, rs2:req
++.ifnc \rd\rs1\rs2, t3t0t2
++.error "th_vsetvl: unknown form"
++.endif
++	.4byte	0x8072fe57
++.endm
++#define V_SL	th_vsetvl
++#define V_SLI	th_vsetvli
++#define V_ST	th_vsb_v
++#define V_LD	th_vlb_v
++#elif (defined(CONFIG_VECTOR_0_7) && defined(CONFIG_TOOLCHAIN_NEEDS_EXPLICIT_ZICSR_ZIFENCEI))
+ #define V_SL	th.vsetvl
+ #define V_SLI	th.vsetvli
+ #define V_ST	th.vsb.v

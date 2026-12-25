@@ -1,0 +1,60 @@
+From f5beb807c1b1255d2c6ee1c75ad0f4f871e8cbb0 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:46:05 +0100
+Subject: [PATCH] vpss: keep the scaling coefficient values of the 5.10.4
+ driver
+
+The Z2 and Z3 values were dropped from the user enum, so DOWNSCALE_SMOOTH
+and OPENCV_BILINEAR changed from 5 and 6 to 3 and 4. The scaler still has
+the Z2 and Z3 tables, and vip_sc.c casts the value straight to enum
+sclr_scaling_coef, which also still counts them: DOWNSCALE_SMOOTH selected
+the Z2 table. Put both values back.
+---
+ interdrv/include/chip/cv181x/uapi/linux/cvi_vip_sc.h | 2 ++
+ interdrv/include/common/uapi/linux/cvi_comm_vpss.h   | 2 ++
+ interdrv/vpss/common/vpss.c                          | 6 ++++++
+ 3 files changed, 10 insertions(+)
+
+diff --git a/interdrv/include/chip/cv181x/uapi/linux/cvi_vip_sc.h b/interdrv/include/chip/cv181x/uapi/linux/cvi_vip_sc.h
+index 6c30731..775d821 100644
+--- a/interdrv/include/chip/cv181x/uapi/linux/cvi_vip_sc.h
++++ b/interdrv/include/chip/cv181x/uapi/linux/cvi_vip_sc.h
+@@ -23,6 +23,8 @@ enum cvi_sc_scaling_coef {
+ 	CVI_SC_SCALING_COEF_BICUBIC = 0,
+ 	CVI_SC_SCALING_COEF_BILINEAR,
+ 	CVI_SC_SCALING_COEF_NEAREST,
++	CVI_SC_SCALING_COEF_Z2,
++	CVI_SC_SCALING_COEF_Z3,
+ 	CVI_SC_SCALING_COEF_DOWNSCALE_SMOOTH,
+ 	CVI_SC_SCALING_COEF_OPENCV_BILINEAR,
+ 	CVI_SC_SCALING_COEF_MAX,
+diff --git a/interdrv/include/common/uapi/linux/cvi_comm_vpss.h b/interdrv/include/common/uapi/linux/cvi_comm_vpss.h
+index 0068ece..a9f17e7 100644
+--- a/interdrv/include/common/uapi/linux/cvi_comm_vpss.h
++++ b/interdrv/include/common/uapi/linux/cvi_comm_vpss.h
+@@ -144,6 +144,8 @@ typedef enum _VPSS_SCALE_COEF_E {
+ 	VPSS_SCALE_COEF_BICUBIC = 0,
+ 	VPSS_SCALE_COEF_BILINEAR,
+ 	VPSS_SCALE_COEF_NEAREST,
++	VPSS_SCALE_COEF_Z2,
++	VPSS_SCALE_COEF_Z3,
+ 	VPSS_SCALE_COEF_DOWNSCALE_SMOOTH,
+ 	VPSS_SCALE_COEF_OPENCV_BILINEAR,
+ 	VPSS_SCALE_COEF_MAX,
+diff --git a/interdrv/vpss/common/vpss.c b/interdrv/vpss/common/vpss.c
+index 5848286..5b31d3f 100644
+--- a/interdrv/vpss/common/vpss.c
++++ b/interdrv/vpss/common/vpss.c
+@@ -1761,6 +1761,12 @@ static void _vpss_chn_hw_cfg_update(VPSS_GRP VpssGrp, VPSS_CHN VpssChn, struct c
+ 	case VPSS_SCALE_COEF_NEAREST:
+ 		pstHwCfg->coef = CVI_SC_SCALING_COEF_NEAREST;
+ 		break;
++	case VPSS_SCALE_COEF_Z2:
++		pstHwCfg->coef = CVI_SC_SCALING_COEF_Z2;
++		break;
++	case VPSS_SCALE_COEF_Z3:
++		pstHwCfg->coef = CVI_SC_SCALING_COEF_Z3;
++		break;
+ 	case VPSS_SCALE_COEF_DOWNSCALE_SMOOTH:
+ 		pstHwCfg->coef = CVI_SC_SCALING_COEF_DOWNSCALE_SMOOTH;
+ 		break;

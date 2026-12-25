@@ -1,0 +1,39 @@
+From da0ca4b680f6147ec582db3dd2fba1d317c1ee95 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:46:06 +0100
+Subject: [PATCH] vc_drv: give back the JPU reference when the JPEG open fails
+
+Port of the enc_ctx.c part of patch 12 of nanokvm-vc-driver-v2. The other
+part, leaving no channel behind when the open fails, is already done here:
+CVI_VENC_CreateChn() calls CVI_VENC_DestroyChn(). That does not release the
+reference of jpege_init(), because jpege_close() needs a handle for it.
+---
+ interdrv/cvi_vc_drv/module/src/enc_ctx.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/interdrv/cvi_vc_drv/module/src/enc_ctx.c b/interdrv/cvi_vc_drv/module/src/enc_ctx.c
+index e15c6f8..678557e 100644
+--- a/interdrv/cvi_vc_drv/module/src/enc_ctx.c
++++ b/interdrv/cvi_vc_drv/module/src/enc_ctx.c
+@@ -248,6 +248,8 @@ static CVI_S32 jpege_open(CVI_VOID *handle, CVI_VOID *pchnctx)
+ 	if ((config.u.enc.bitstreamBufSize & 0x3FF) != 0) {
+ 		CVI_VENC_ERR("%s bitstreamBufSize (0x%x) must align to 1024\n",
+ 			     __func__, config.u.enc.bitstreamBufSize);
++		/* Give back the reference jpege_init() took. */
++		CVIJpgUninit();
+ 		return CVI_ERR_VENC_NOT_SUPPORT;
+ 	}
+ 	prcatt = &pChnAttr->stRcAttr;
+@@ -278,7 +280,11 @@ static CVI_S32 jpege_open(CVI_VOID *handle, CVI_VOID *pchnctx)
+ 	jpghandle = CVIJpgOpen(config);
+ 	if (jpghandle == NULL) {
+ 		CVI_VENC_ERR("%s CVIJpgOpen failed !\n", __func__);
+-		jpege_close(pEncCtx);
++		/*
++		 * jpege_close() does nothing without a handle: give back the
++		 * reference jpege_init() took here.
++		 */
++		CVIJpgUninit();
+ 		return CVI_ERR_VENC_NULL_PTR;
+ 	}
+ 	pEncCtx->ext.jpeg.handle = jpghandle;

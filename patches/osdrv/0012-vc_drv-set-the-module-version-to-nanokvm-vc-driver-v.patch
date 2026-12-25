@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 15:53:02 +0100
+Subject: [PATCH] vc_drv: set the module version to nanokvm-vc-driver-v3
+
+User space can tell from /sys/module/soph_vc_driver/version that bind mode
+starts and stops for a process without CAP_SYS_NICE.
+---
+ interdrv/cvi_vc_drv/cvi_vc_drv.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/interdrv/cvi_vc_drv/cvi_vc_drv.c b/interdrv/cvi_vc_drv/cvi_vc_drv.c
+index 3bfcd3f601f8..a720fe674cf4 100644
+--- a/interdrv/cvi_vc_drv/cvi_vc_drv.c
++++ b/interdrv/cvi_vc_drv/cvi_vc_drv.c
+@@ -1835,9 +1835,10 @@ MODULE_DESCRIPTION("CVITEK VC linux driver");
+ MODULE_LICENSE("GPL");
+ /*
+  * /sys/module/soph_vc_driver/version: a failed encoder create returns an
+- * error and leaves no channel behind.
++ * error and leaves no channel behind; from v3 on bind mode works for a caller
++ * without CAP_SYS_NICE.
+  */
+-MODULE_VERSION("nanokvm-vc-driver-v2");
++MODULE_VERSION("nanokvm-vc-driver-v3");
+ 
+ module_init(cvi_vc_drv_init);
+ module_exit(cvi_vc_drv_exit);

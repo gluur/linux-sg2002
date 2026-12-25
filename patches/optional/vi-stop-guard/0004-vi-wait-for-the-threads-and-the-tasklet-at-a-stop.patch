@@ -1,0 +1,208 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:09:46 +0100
+Subject: [PATCH] vi: wait for the threads and the tasklet at a stop
+
+The error, preraw and vblank threads and the tasklet could still use the
+registers after the clocks went off. They now work between
+vi_work_begin() and vi_work_end(). A stop lets the frame in progress
+finish, closes the gate and waits at most one second for those that are
+still working. Late wake-ups, also from the VPSS callback, do nothing
+until the next start.
+
+The error handler sleeps up to 8 s before a new try after many errors. A
+stop now ends that sleep.
+---
+ interdrv/vi/chip/cv181x/vi.c         | 72 ++++++++++++++++++++++++++--
+ interdrv/vi/chip/cv181x/vi_defines.h |  3 ++
+ interdrv/vi/common/vi_core.c         |  1 +
+ 3 files changed, 73 insertions(+), 3 deletions(-)
+
+diff --git a/interdrv/vi/chip/cv181x/vi.c b/interdrv/vi/chip/cv181x/vi.c
+index 8f1dbc3..35b7c56 100644
+--- a/interdrv/vi/chip/cv181x/vi.c
++++ b/interdrv/vi/chip/cv181x/vi.c
+@@ -3018,6 +3018,42 @@ static void _viBWCalSet(struct cvi_vi_dev *vdev)
+ 	}
+ }
+ 
++/*
++ * The threads and the tasklet work between vi_work_begin() and vi_work_end().
++ * The stop closes the gate and waits for those that are still working, so that
++ * none of them uses the registers during the reset or with the clocks off.
++ * The increment and the check of work_open pair with the clearing of work_open
++ * and the check of work_busy in vi_work_close().
++ */
++static void vi_work_end(struct cvi_vi_dev *vdev)
++{
++	if (atomic_dec_and_test(&vdev->work_busy))
++		wake_up(&vdev->work_idle_wq);
++}
++
++static bool vi_work_begin(struct cvi_vi_dev *vdev)
++{
++	atomic_inc(&vdev->work_busy);
++	smp_mb__after_atomic();
++	if (atomic_read(&vdev->work_open))
++		return true;
++
++	vi_work_end(vdev);
++	return false;
++}
++
++static void vi_work_close(struct cvi_vi_dev *vdev)
++{
++	atomic_set(&vdev->work_open, 0);
++	smp_mb(); /* see above */
++	/* The error handler may be waiting before a new try. */
++	wake_up(&vdev->work_idle_wq);
++	if (!wait_event_timeout(vdev->work_idle_wq,
++				!atomic_read(&vdev->work_busy), HZ))
++		vi_pr(VI_ERR, "stop: %d workers still busy after 1 s\n",
++			atomic_read(&vdev->work_busy));
++}
++
+ static void _set_init_state(struct cvi_vi_dev *vdev, const enum cvi_isp_raw raw_num, const u8 chn_num)
+ {
+ 	struct isp_ctx *ctx = &vdev->ctx;
+@@ -3055,6 +3091,8 @@ int vi_start_streaming(struct cvi_vi_dev *vdev)
+ 	/* A timeline mark for logs: NOTICE stays on by default. */
+ 	vi_pr(VI_NOTICE, "start streaming\n");
+ 
++	atomic_set(&vdev->work_open, 1);
++
+ 	_vi_mempool_reset();
+ 
+ 	vi_tuning_buf_setup(ctx);
+@@ -3295,6 +3333,9 @@ int vi_stop_streaming(struct cvi_vi_dev *vdev)
+ 	atomic_set(&vdev->isp_streamoff, 1);
+ 	_isp_snr_cfg_reset(true);
+ 
++	/* No interrupt handler that still saw isp_streamoff == 0 remains. */
++	synchronize_irq(vdev->irq_num);
++
+ 	if (vdev->ctx.isp_pipe_cfg[raw_num].is_ai_isp)
+ 		vi_destory_thread(vdev, E_VI_TH_RUN_TPU);
+ 
+@@ -3338,6 +3379,8 @@ int vi_stop_streaming(struct cvi_vi_dev *vdev)
+ 				atomic_read(&vdev->postraw_state));
+ 	}
+ 
++	vi_work_close(vdev);
++
+ 	for (i = 0; i < ISP_FE_CHN_MAX; i++) {
+ 		/*
+ 		 * Release all the buffers enqueued to driver
+@@ -7511,8 +7554,11 @@ static void _vi_err_handler(struct cvi_vi_dev *vdev, const enum cvi_isp_raw err_
+ 
+ 		if (backoff == 0)
+ 			vi_pr(VI_ERR, "raw_%d too much errors happened, retrying at up to 8 s\n", err_raw_num);
+-		msleep(1000 << backoff);
+-		if (atomic_read(&nk_err_recovering[err_raw_num]) != nk_generation)
++		/* A stop ends this wait; it waits for this handler. */
++		wait_event_idle_timeout(vdev->work_idle_wq, !atomic_read(&vdev->work_open),
++					msecs_to_jiffies(1000 << backoff));
++		if (!atomic_read(&vdev->work_open) ||
++			atomic_read(&nk_err_recovering[err_raw_num]) != nk_generation)
+ 			return;
+ 	}
+ 
+@@ -7527,6 +7573,7 @@ static int _vi_err_handler_thread(void *arg)
+ 	struct cvi_vi_dev *vdev = (struct cvi_vi_dev *)arg;
+ 	enum cvi_isp_raw err_raw_num;
+ 	enum E_VI_TH th_id = E_VI_TH_ERR_HANDLER;
++	int generation;
+ 
+ 	while (1) {
+ 		wait_event_idle(vdev->vi_th[th_id].wq, vdev->vi_th[th_id].flag != 0 || kthread_should_stop());
+@@ -7546,7 +7593,15 @@ static int _vi_err_handler_thread(void *arg)
+ 			do_exit(1);
+ 		}
+ 
++		generation = atomic_read(&nk_err_recovering[err_raw_num]);
++		if (!vi_work_begin(vdev)) {
++			/* Give the pipe back untouched; the next start sets it up. */
++			atomic_set(&vdev->isp_err_handle_flag, 0);
++			atomic_cmpxchg(&nk_err_recovering[err_raw_num], generation, 0);
++			continue;
++		}
+ 		_vi_err_handler(vdev, err_raw_num);
++		vi_work_end(vdev);
+ 	}
+ 
+ 	return 0;
+@@ -7833,6 +7888,9 @@ void isp_post_tasklet(unsigned long data)
+ 	struct cvi_vi_dev *vdev = (struct cvi_vi_dev *)data;
+ 	u8 chn_num = 0, raw_num = 0;
+ 
++	if (!vi_work_begin(vdev))
++		return;
++
+ 	if (unlikely(vdev->is_yuv_trigger)) {
+ 		for (raw_num = ISP_PRERAW_A; raw_num < ISP_PRERAW_MAX; raw_num++) {
+ 			for (chn_num = ISP_FE_CH0; chn_num < ISP_FE_CHN_MAX; chn_num++) {
+@@ -7847,6 +7905,8 @@ void isp_post_tasklet(unsigned long data)
+ 	}
+ 
+ 	_post_hw_enque(vdev);
++
++	vi_work_end(vdev);
+ }
+ 
+ static int _vi_preraw_thread(void *arg)
+@@ -7871,6 +7931,9 @@ static int _vi_preraw_thread(void *arg)
+ 			do_exit(1);
+ 		}
+ 
++		if (!vi_work_begin(vdev))
++			continue;
++
+ 		spin_lock_irqsave(&raw_num_lock, flags);
+ 		list_for_each_safe(pos, temp, &pre_raw_num_q.list) {
+ 			n[enq_num] = list_entry(pos, struct _isp_raw_num_n, list);
+@@ -7944,6 +8007,7 @@ static int _vi_preraw_thread(void *arg)
+ 		}
+ 
+ 		enq_num = 0;
++		vi_work_end(vdev);
+ 	}
+ 
+ 	return 0;
+@@ -7968,8 +8032,10 @@ static int _vi_vblank_handler_thread(void *arg)
+ 			do_exit(1);
+ 		}
+ 
++		if (!vi_work_begin(vdev))
++			continue;
+ 		_isp_snr_cfg_deq_and_fire(vdev, raw_num, 1);
+-
++		vi_work_end(vdev);
+ 	}
+ 
+ 	return 0;
+diff --git a/interdrv/vi/chip/cv181x/vi_defines.h b/interdrv/vi/chip/cv181x/vi_defines.h
+index c135893..2e2cb27 100644
+--- a/interdrv/vi/chip/cv181x/vi_defines.h
++++ b/interdrv/vi/chip/cv181x/vi_defines.h
+@@ -101,6 +101,9 @@ struct cvi_vi_dev {
+ 	wait_queue_head_t		ai_isp_wait_q[ISP_PRERAW_VIRT_MAX];
+ 	struct vi_thread_attr		vi_th[E_VI_TH_MAX];
+ 	struct mutex			stream_lock; /* open, release, start, stop */
++	atomic_t			work_open; /* threads and tasklet may work */
++	atomic_t			work_busy; /* how many of them are working */
++	wait_queue_head_t		work_idle_wq;
+ 	bool				clk_on; /* registers may be used */
+ 	bool				irq_off; /* disable_irq() is in effect */
+ };
+diff --git a/interdrv/vi/common/vi_core.c b/interdrv/vi/common/vi_core.c
+index d25e78b..04a25de 100644
+--- a/interdrv/vi/common/vi_core.c
++++ b/interdrv/vi/common/vi_core.c
+@@ -206,6 +206,7 @@ static int vi_core_probe(struct platform_device *pdev)
+ 	dev->dev = &pdev->dev;
+ 	dev_set_drvdata(&pdev->dev, dev);
+ 	mutex_init(&dev->stream_lock);
++	init_waitqueue_head(&dev->work_idle_wq);
+ 
+ 	/* IP register base address */
+ 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);

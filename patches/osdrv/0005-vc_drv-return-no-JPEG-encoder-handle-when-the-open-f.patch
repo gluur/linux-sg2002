@@ -1,0 +1,65 @@
+From 7ee8250871d028aafbf7ed1832317d9552412c02 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:46:05 +0100
+Subject: [PATCH] vc_drv: return no JPEG encoder handle when the open fails
+
+Port of patch 11 of nanokvm-vc-driver-v2. The error path of cviJpgEncOpen()
+kept the instance and the encoder task count, and CVIJpgOpen() returned the
+half-open handle, so the create succeeded with a channel that cannot encode.
+Free the instance, clear the handle, undo the task count and return NULL.
+---
+ .../cvi_jpg_interface/src/cvi_jpg_enc_internal.c     | 12 ++++++++++++
+ .../jpeg/cvi_jpg_interface/src/cvi_jpg_interface.c   |  7 +++++++
+ 2 files changed, 19 insertions(+)
+
+diff --git a/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_enc_internal.c b/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_enc_internal.c
+index f432a36..e8334b8 100644
+--- a/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_enc_internal.c
++++ b/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_enc_internal.c
+@@ -737,6 +737,8 @@ int cviJpgEncOpen(CVIJpgHandle *pHandle, CVIEncConfigParam *pConfig)
+ 	if (ret == 0) {
+ 		MEM_FREE(pEncConfig);
+ 		MEM_FREE(pEncOP);
++		/* Undo jdi_set_enc_task(), as cviJpgEncClose() does. */
++		jdi_delete_enc_task();
+ 		return JPG_RET_INVALID_PARAM;
+ 	}
+ 
+@@ -945,6 +947,16 @@ ERR_ENC_INIT:
+ 	if (!(jdi_get_enc_task_num() > 1 && jdi_use_single_es_buffer())) {
+ 		JDI_FREE_MEMORY(&vbStream);
+ 	}
++	/*
++	 * Give back what this open took, so the caller gets no handle and
++	 * nothing is freed twice by a later close. JPU_EncClose() cannot free
++	 * the instance here: it refuses while any instance is pending, which is
++	 * exactly how JPU_EncGetInitialInfo() fails (error 0x9).
++	 */
++	if (pJpgInst)
++		FreeJpgInstance(pJpgInst);
++	*pHandle = NULL;
++	jdi_delete_enc_task();
+ 	return ret;
+ }
+ 
+diff --git a/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_interface.c b/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_interface.c
+index 50bdd52..111ff89 100644
+--- a/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_interface.c
++++ b/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_interface.c
+@@ -90,9 +90,16 @@ CVIJpgHandle CVIJpgOpen(CVIJpgConfig config)
+ 		if (JPG_RET_SUCCESS != ret) {
+ 			CVI_JPG_DBG_ERR("Open Encode Device fail, ret %d\n",
+ 					ret);
++			/* A failed open returns no handle. */
++			handle = NULL;
+ 		}
+ 	}
+ 
++	if (handle == NULL) {
++		JpgLeaveLock();
++		return NULL;
++	}
++
+ 	pJpgInst = (JpgInst *)handle;
+ 	pJpgInst->s32ChnNum = config.s32ChnNum;
+ 

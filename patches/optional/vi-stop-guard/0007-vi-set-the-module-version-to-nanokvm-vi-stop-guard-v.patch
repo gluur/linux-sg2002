@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:09:47 +0100
+Subject: [PATCH] vi: set the module version to nanokvm-vi-stop-guard-v1
+
+/sys/module/soph_vi/version tells it from the stock module, which has none.
+---
+ interdrv/vi/common/vi_core.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/interdrv/vi/common/vi_core.c b/interdrv/vi/common/vi_core.c
+index 04a25de..034cf43 100644
+--- a/interdrv/vi/common/vi_core.c
++++ b/interdrv/vi/common/vi_core.c
+@@ -363,3 +363,4 @@ module_platform_driver(vi_core_driver);
+ MODULE_AUTHOR("CVITEK Inc.");
+ MODULE_DESCRIPTION("Cvitek video input driver");
+ MODULE_LICENSE("GPL");
++MODULE_VERSION("nanokvm-vi-stop-guard-v1");
