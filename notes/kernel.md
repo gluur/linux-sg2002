@@ -60,8 +60,10 @@ boards with those chips. For the first revisions of some chips the driver has
 file names that are not in the SDK's firmware.
 
 `8733bs` contains its firmware. `btrtksdio` asks for `rtl_bt/rtl8723fs_fw` (or
-`rtl8821ds_fw`), and a `_config` file that may be missing. linux-firmware does not
-have them, nor did we find another public source.
+`rtl8821ds_fw`), and a `_config` file that may be missing. The `rtl8723fs` files
+are those for the SDIO interface from https://github.com/radxa/rtkbt. That
+repository also has files with the same names for UART, in `rtlbt/`: do not use
+those here.
 
 ## Differences from the 5.10.4 drivers for user space
 

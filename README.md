@@ -34,8 +34,9 @@ It is meant for Gluur's own system image, which is not published yet. You can al
 | `coda980.bin` | H.264 video encoding | Ours, in this repository |
 | `monet.bin` | H.265 video encoding | Not available |
 | `aic8800_sdio` | Wi-Fi and Bluetooth on boards with an AIC8800 chip | Not available |
+| `rtl_bt` | Bluetooth on boards with an RTL8733BS chip | Not available |
 
-The Wi-Fi driver for boards with an RTL8733BS chip (`8733bs`) has the chip's firmware built in, also without source code. Bluetooth does not work on these boards yet: its driver, `btrtksdio`, needs a firmware file that is not in the release.
+The Wi-Fi driver for boards with an RTL8733BS chip (`8733bs`) has the chip's firmware built in, also without source code.
 
 ## Checking a download
 
@@ -196,7 +197,7 @@ Set these variables before the command, for example `COMPILER=gcc scripts/build.
 
 ## Publishing a release
 
-For maintainers. GitHub builds and publishes a release when you push a version tag. This workflow has not run yet.
+For maintainers. GitHub builds and publishes a release when you push a version tag.
 
 1. Add a section to `CHANGELOG.md` with the version as its heading, such as `## v0.2.0`.
 
@@ -216,7 +217,6 @@ Versions follow [Semantic Versioning](https://semver.org/) and are separate from
 - No board has started with this kernel yet.
 - The kernel mounts the system partition itself. Unlike the original image, it does not check the file system or grow the partition at start.
 - The compiler version is fixed, so a second build gives the same kernel. The archives are identical only if the computer also has the same versions of `tar`, `gzip` and `xz`.
-- Bluetooth does not work on boards with an RTL8733BS chip.
 
 ## Further reading
 
