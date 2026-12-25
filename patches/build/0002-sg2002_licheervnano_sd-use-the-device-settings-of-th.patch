@@ -1,0 +1,79 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:49:32 +0100
+Subject: [PATCH] sg2002_licheervnano_sd: use the device settings of the
+ NanoKVM image
+
+The device tree of the NanoKVM image limits the SD card and the Wi-Fi SDIO
+bus to 25 MHz without UHS modes, enables spi1, and leaves the st7789 panel
+on spi2 disabled. Use the same, so that the tree differs from the image in
+phandle numbers only.
+---
+ .../dts_riscv/sg2002_licheervnano_sd.dts      | 20 ++++++-------------
+ 1 file changed, 6 insertions(+), 14 deletions(-)
+
+diff --git a/boards/sg200x/sg2002_licheervnano_sd/dts_riscv/sg2002_licheervnano_sd.dts b/boards/sg200x/sg2002_licheervnano_sd/dts_riscv/sg2002_licheervnano_sd.dts
+index ea004c8..bbdbcdb 100644
+--- a/boards/sg200x/sg2002_licheervnano_sd/dts_riscv/sg2002_licheervnano_sd.dts
++++ b/boards/sg200x/sg2002_licheervnano_sd/dts_riscv/sg2002_licheervnano_sd.dts
+@@ -25,8 +25,7 @@
+ 
+ &sd {
+         min-frequency = <400000>; // 400Khz
+-        max-frequency = <50000000>; // 50Mhz
+-        //max-frequency = <25000000>; // 25Mhz
++        max-frequency = <25000000>; // 25Mhz
+         //max-frequency = <10000000>; // 10Mhz
+         //max-frequency = <5000000>; // 5Mhz
+ };
+@@ -140,18 +139,16 @@
+ };
+ 
+ &spi1 {
+-	status = "disabled";
++	status = "okay";
+ };
+ 
+ &spi2 {
+ 	status = "okay";
+ 
+-	/delete-node/ spidev@0;
+-
+         st7789: st7789@0{
+-		compatible = "sitronix,st7789x";
++		compatible = "sitronix,st7789";
+ 		reg = <0>;
+-		status = "okay";
++		status = "disabled";
+ 		spi-max-frequency = <80000000>;
+ 		spi-cpol;
+ 		spi-cpha;
+@@ -160,7 +157,7 @@
+ 		rgb;
+ 		buswidth = <8>;
+ 		dc = <&porte 20 GPIO_ACTIVE_HIGH>;
+-		reset = <&porte 19 GPIO_ACTIVE_LOW>;
++		reset = <&porta 14 GPIO_ACTIVE_LOW>;
+ 		debug = <0>;
+ 	};
+ };
+@@ -249,18 +246,13 @@
+                 bus-width = <4>;
+                 reg = <0x0 0x4320000 0x0 0x1000>;
+                 reg_names = "core_mem";
+-                cap-sd-highspeed;
+-                sd-uhs-sdr25;
+-                sd-uhs-ddr50;
+-                sd-uhs-sdr104;
+                 src-frequency = <375000000>;
+                 min-frequency = <400000>; // 400Khz
+-                max-frequency = <50000000>; // 50Mhz
+                 //max-frequency = <45000000>; // 45Mhz
+                 //max-frequency = <40000000>; // 40Mhz
+                 //max-frequency = <35000000>; // 35Mhz
+                 //max-frequency = <30000000>; // 30Mhz
+-                //max-frequency = <25000000>; // 25Mhz
++                max-frequency = <25000000>; // 25Mhz
+                 //max-frequency = <20000000>; // 20Mhz
+                 //max-frequency = <15000000>; // 15Mhz
+                 //max-frequency = <10000000>; // 10Mhz

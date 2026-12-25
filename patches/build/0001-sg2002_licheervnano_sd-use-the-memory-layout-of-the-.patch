@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Wijnand Modderman-Lenstra <3327+tehmaze@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:46:42 +0100
+Subject: [PATCH] sg2002_licheervnano_sd: use the memory layout of the NanoKVM
+ image
+
+The NanoKVM image reserves 75 MB for ION and 8000 KB for the frame buffer.
+The default here is 105 MB for ION, which would leave Linux 30 MB less.
+---
+ boards/sg200x/sg2002_licheervnano_sd/memmap.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/boards/sg200x/sg2002_licheervnano_sd/memmap.py b/boards/sg200x/sg2002_licheervnano_sd/memmap.py
+index 678edf1..4c676f0 100644
+--- a/boards/sg200x/sg2002_licheervnano_sd/memmap.py
++++ b/boards/sg200x/sg2002_licheervnano_sd/memmap.py
+@@ -40,7 +40,7 @@ class MemoryMap:
+     # =================
+     # Multimedia buffer. Used by u-boot/kernel/FreeRTOS
+     # =================
+-    ION_SIZE = 105 * SIZE_1M
++    ION_SIZE = 75 * SIZE_1M
+     H26X_BITSTREAM_SIZE = 2 * SIZE_1M
+     H26X_ENC_BUFF_SIZE = 0
+     ISP_MEM_BASE_SIZE = 20 * SIZE_1M
