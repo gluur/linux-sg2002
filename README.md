@@ -1,6 +1,6 @@
 # Linux for SG2002 KVM boards
 
-This repository builds Linux 5.10.276 and its video, crypto and network drivers for the NanoKVM Cube and NanoKVM PCIe. It holds only source files. The ready-built kernel, modules and firmware are in the [releases](https://github.com/gluur/linux-sg2002/releases).
+This repository builds Linux 5.10.276 and its video, crypto and network drivers for the NanoKVM Cube and NanoKVM PCIe. It holds only source files, including our own open firmware for the H.264 encoder. The ready-built kernel, modules and firmware are in the [releases](https://github.com/gluur/linux-sg2002/releases).
 
 > [!WARNING]
 > This kernel has not been started on a board yet. If it does not start, you cannot reach the board over the network. Test it only if you can take the SD card out and write it on another computer.
@@ -12,6 +12,20 @@ It is meant for Gluur's own system image, which is not published yet. You can al
 - move from the original 5.10.4 kernel to a 5.10 kernel with later fixes
 - build the kernel and drivers yourself, and compare the result with a release
 - use the SG2002's crypto engine for encrypted video streams (SRTP), with our `nk_srtp` driver
+
+## Open video stack
+
+This repository is a part of Gluur, open source software to see and control a computer from a browser. Gluur opens the whole video stack of these boards, wherever that is possible:
+
+| Part | Source |
+|---|---|
+| Capture, scaling and encoder drivers | Open, in the release's source archive. Our fixes are in [`patches/osdrv`](patches/osdrv) |
+| H.264 encoder firmware, `coda980.bin` | Written by us, in [`firmware/coda980`](firmware/coda980), with its assembler. It replaces the original file, which has no public source |
+| Video encryption driver, `nk_srtp` | Written by us, in [`drivers/nk_srtp`](drivers/nk_srtp) |
+| Library that controls capture and encoding | Written by us, in the Gluur server, which is not public yet |
+| Firmware inside the HDMI chip | Closed. It is stored in that chip, and we do not change it |
+
+The H.264 firmware has run on a NanoKVM Cube and a NanoKVM PCIe, with the original 5.10.4 kernel. For the other devices and the parts that are still closed, see [Open video stack](https://gluur.github.io/docs/project/open-video/) in the documentation.
 
 ## What is in a release
 
