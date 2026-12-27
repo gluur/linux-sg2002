@@ -8,6 +8,7 @@ pre-release.
 - The virtual CD drive can be emptied while the computer locks it: the USB mass
   storage function has the file `forced_eject`, from Linux 6.0. A Linux computer
   locks every CD that is in use.
+- `fadvise` and `madvise` work (`CONFIG_ADVISE_SYSCALLS`). Programs expect them.
 
 The modules, the device tree and the firmware come from the same sources as those of v0.1.0.
 
