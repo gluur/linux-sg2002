@@ -3,7 +3,7 @@
 This repository builds Linux 5.10.276 and its video, crypto and network drivers for the NanoKVM Cube and NanoKVM PCIe. It holds only source files, including our own open firmware for the H.264 encoder. The ready-built kernel, modules and firmware are in the [releases](https://github.com/gluur/linux-sg2002/releases).
 
 > [!WARNING]
-> This kernel has not been started on a board yet. If it does not start, you cannot reach the board over the network. Test it only if you can take the SD card out and write it on another computer.
+> Version v0.1.0 runs on a NanoKVM PCIe since 2026-12-27, with network, HDMI input, H.264, USB and display. It has not started on a NanoKVM Cube or Lite. If a kernel does not start, you cannot reach the board over the network. Try it only if you can take the SD card out and write it on another computer.
 
 ## Is this kernel for you?
 
@@ -72,7 +72,7 @@ The Wi-Fi driver for boards with an RTL8733BS chip (`8733bs`) has the chip's fir
 
 ## Installing a release
 
-These steps have not been tested on a board.
+These steps have not been tested on a board: the kernel that runs on the NanoKVM PCIe came with a complete image of Gluur.
 
 ### Before starting
 
@@ -228,7 +228,7 @@ Versions follow [Semantic Versioning](https://semver.org/) and are separate from
 
 ## Known limits
 
-- No board has started with this kernel yet.
+- Only v0.1.0 has run on a board, a NanoKVM PCIe. Wi-Fi and Bluetooth have not been tried with a chip.
 - The kernel mounts the system partition itself. Unlike the original image, it does not check the file system or grow the partition at start.
 - The compiler version is fixed, so a second build gives the same kernel. The archives are identical only if the computer also has the same versions of `tar`, `gzip` and `xz`.
 

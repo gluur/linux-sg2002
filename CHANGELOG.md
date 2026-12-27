@@ -12,11 +12,13 @@ pre-release.
 
 The modules, the device tree and the firmware come from the same sources as those of v0.1.0.
 
+When this version was made, it had not started on a board, only its sources in a virtual machine. v0.1.0 runs on a NanoKVM PCIe.
+
 ## v0.1.0
 
 First build of Linux 5.10.276 for the SG2002 NanoKVM boards.
 
-**This kernel has not been started on a board yet.** Keep a copy of your
+It runs on a NanoKVM PCIe since 2026-12-27. Keep a copy of your
 present `boot.sd`, and have a way to write the SD card from another computer.
 
 - Kernel, device tree and modules, built with Clang 18.1.8 and LLD from pinned
