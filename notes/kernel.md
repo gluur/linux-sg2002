@@ -13,7 +13,7 @@ and no automatic clearing of the stack, which GCC 10 does not know either.
 | Directory | What |
 |---|---|
 | `patches/build` | device tree and memory layout of the NanoKVM image: 75 MB for video buffers, SD card and SDIO at 25 MHz |
-| `patches/linux` | registers of the cache instructions; without the Hynitron touch drivers |
+| `patches/linux` | registers of the cache instructions; without the Hynitron touch drivers; `forced_eject` for USB mass storage, commit 421c8d9a20da of Linux 6.0 by Maxim Devaev |
 | `patches/osdrv` | ioctl numbers and scaling values as in the 5.10.4 driver, JPEG fixes, sensor reset GPIO, encoder start and stop, AIC8800 firmware in `/lib/firmware` |
 | `patches/clang` | only for Clang: assembler syntax of the vector and `-march` code, warnings, function types |
 | `patches/optional/vi-stop-guard` | a safer stop of video capture. Off by default, because it has never run. `VI_STOP_GUARD=1` adds it; a release refuses it |

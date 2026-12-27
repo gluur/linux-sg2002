@@ -3,6 +3,14 @@
 Versions are those of this build, not of Linux. Every v0 version is a
 pre-release.
 
+## v0.2.0-rc.1
+
+- The virtual CD drive can be emptied while the computer locks it: the USB mass
+  storage function has the file `forced_eject`, from Linux 6.0. A Linux computer
+  locks every CD that is in use.
+
+The modules, the device tree and the firmware come from the same sources as those of v0.1.0.
+
 ## v0.1.0
 
 First build of Linux 5.10.276 for the SG2002 NanoKVM boards.
