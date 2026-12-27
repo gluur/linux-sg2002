@@ -3,7 +3,7 @@
 This repository builds Linux 5.10.276 and its video, crypto and network drivers for the NanoKVM Cube and NanoKVM PCIe. It holds only source files, including our own open firmware for the H.264 encoder. The ready-built kernel, modules and firmware are in the [releases](https://github.com/gluur/linux-sg2002/releases).
 
 > [!WARNING]
-> Version v0.1.0 runs on a NanoKVM PCIe since 2026-12-27, with network, HDMI input, H.264, USB and display. It has not started on a NanoKVM Cube or Lite. If a kernel does not start, you cannot reach the board over the network. Try it only if you can take the SD card out and write it on another computer.
+> v0.2.0-rc.1 was tested on a NanoKVM PCIe on 2026-12-28: start, network, HDMI input, USB and display. A NanoKVM Cube or Lite is not tested yet. If a kernel does not start, you cannot reach the board over the network. Try it only if you can take the SD card out and write it on another computer.
 
 ## Is this kernel for you?
 
@@ -22,7 +22,7 @@ This repository is a part of Gluur, open source software to see and control a co
 | Capture, scaling and encoder drivers | Open, in the release's source archive. Our fixes are in [`patches/osdrv`](patches/osdrv) |
 | H.264 encoder firmware, `coda980.bin` | Written by us, in [`firmware/coda980`](firmware/coda980), with its assembler. It replaces the original file, which has no public source |
 | Video encryption driver, `nk_srtp` | Written by us, in [`drivers/nk_srtp`](drivers/nk_srtp) |
-| Library that controls capture and encoding | Written by us, in the Gluur server, which is not public yet |
+| Library that controls capture and encoding | Written by us, in the [Gluur server](https://github.com/gluur/server) |
 | Firmware inside the HDMI chip | Closed. It is stored in that chip, and we do not change it |
 
 The H.264 firmware has run on a NanoKVM Cube and a NanoKVM PCIe, with the original 5.10.4 kernel. For the other devices and the parts that are still closed, see [Open video stack](https://gluur.github.io/docs/project/open-video/) in the documentation.
@@ -72,7 +72,7 @@ The Wi-Fi driver for boards with an RTL8733BS chip (`8733bs`) has the chip's fir
 
 ## Installing a release
 
-These steps have not been tested on a board: the kernel that runs on the NanoKVM PCIe came with a complete image of Gluur.
+On the NanoKVM PCIe, the kernel was tested as a part of the complete system of Gluur, not with these steps by hand.
 
 ### Before starting
 
@@ -228,7 +228,7 @@ Versions follow [Semantic Versioning](https://semver.org/) and are separate from
 
 ## Known limits
 
-- Only v0.1.0 has run on a board, a NanoKVM PCIe. Wi-Fi and Bluetooth have not been tried with a chip.
+- Tested on a NanoKVM PCIe only, without Wi-Fi and Bluetooth, because that card has no chip for them.
 - The kernel mounts the system partition itself. Unlike the original image, it does not check the file system or grow the partition at start.
 - The compiler version is fixed, so a second build gives the same kernel. The archives are identical only if the computer also has the same versions of `tar`, `gzip` and `xz`.
 

@@ -12,7 +12,7 @@ pre-release.
 
 The modules, the device tree and the firmware come from the same sources as those of v0.1.0.
 
-When this version was made, it had not started on a board, only its sources in a virtual machine. v0.1.0 runs on a NanoKVM PCIe.
+Tested on a NanoKVM PCIe on 2026-12-28: start, network, HDMI input at 1920 × 1080, keyboard, virtual disk and virtual CD.
 
 ## v0.1.0
 
