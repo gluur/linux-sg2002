@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: BSD-3-Clause
 # Build and put the files of a release in out/release. Publishes nothing.
 #
 # Usage: scripts/release.sh TAG        a version, such as v0.1.0
@@ -78,6 +78,8 @@ pack "$t" "$name-source" | xz -6 -T4 > "$o/$name-source.tar.xz"
 	cat "$top/LICENSES.md"
 	printf '\n\n===== GNU General Public License, version 2 =====\n\n'
 	cat "$top/LICENSE"
+	printf '\n\n===== BSD 3-Clause licence: our build scripts and texts =====\n\n'
+	cat "$top/LICENSE-BSD"
 	printf '\n\n===== coda980.bin =====\n\n'
 	cat "$top/firmware/coda980/LICENSE"
 } > "$o/$name-LICENSES.txt"

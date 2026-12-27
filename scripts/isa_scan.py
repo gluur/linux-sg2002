@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: BSD-3-Clause
 """Look for instructions that the C906 does not have, or that need a look.
 
 usage: isa_scan.py [--selftest] file...        (ELF: vmlinux, *.ko, vdso)

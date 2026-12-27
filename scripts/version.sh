@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: BSD-3-Clause
 # Rules for versions and release notes.
 #
 # Usage: scripts/version.sh check TAG       the tag is v plus a semantic version

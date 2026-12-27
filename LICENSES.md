@@ -7,10 +7,11 @@ terms and notices of its authors. All notices in the source files are unchanged.
 
 | Part | Licence |
 |---|---|
-| Build scripts and configuration | GPL-2.0-only, in `LICENSE` |
+| Build scripts in `scripts/`, notes and texts | BSD-3-Clause, in `LICENSE-BSD` |
+| Configuration in `config/` | GPL-2.0-only, in `LICENSE` |
 | Patches | the licence of the file that they change; otherwise GPL-2.0-only |
 | `nk_srtp` | GPL-2.0-only, in `LICENSE` |
-| `coda980.bin`, H.264 encoder firmware, and its assembler | MIT, in `firmware/coda980/LICENSE` |
+| `coda980.bin`, H.264 encoder firmware, and its assembler | BSD-3-Clause, in `firmware/coda980/LICENSE` |
 
 ## Where the work of others comes from
 

@@ -241,6 +241,6 @@ Versions follow [Semantic Versioning](https://semver.org/) and are separate from
 
 ## Licence
 
-Our scripts, patches and the `nk_srtp` driver are under [GPL-2.0-only](LICENSE). Our encoder firmware is under the [MIT licence](firmware/coda980/LICENSE).
+Our build scripts and texts are under the [BSD 3-Clause licence](LICENSE-BSD), and so is our [encoder firmware](firmware/coda980/LICENSE). The kernel configuration and the `nk_srtp` driver are under [GPL-2.0-only](LICENSE). Patches have the licence of the file that they change.
 
 These licences cover only our own work. Linux, the vendor drivers and the firmware from the chip makers keep their own terms and notices. The [licence list](LICENSES.md) shows where each part comes from.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: BSD-3-Clause
 # Fails if the commit contains a binary file. Those belong in a release.
 set -euo pipefail
 cd "$(dirname "$0")/.."

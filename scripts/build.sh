@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: BSD-3-Clause
 # Build Linux 5.10.276 for the SG2002 NanoKVM boards, its modules and its device
 # tree, from pinned public sources.
 #
