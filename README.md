@@ -1,6 +1,6 @@
 # Linux for SG2002 KVM boards
 
-This repository builds Linux 5.10.276 and its video, crypto and network drivers for the NanoKVM Cube and NanoKVM PCIe. It holds only source files, including our own open firmware for the H.264 encoder. The ready-built kernel, modules and firmware are in the [releases](https://github.com/gluur/linux-sg2002/releases).
+This repository builds Linux 5.10.276 and its video, crypto and network drivers for the NanoKVM Cube and NanoKVM PCIe. It holds only source files, including our own open firmware for the H.264 encoder. The ready-built kernel, modules and firmware are in the [releases](https://github.com/gluur/linux-sg200x/releases).
 
 > [!WARNING]
 > v0.2.0-rc.1 was tested on a NanoKVM PCIe on 2026-12-28: start, network, HDMI input, USB and display. A NanoKVM Cube or Lite is not tested yet. If a kernel does not start, you cannot reach the board over the network. Try it only if you can take the SD card out and write it on another computer.
@@ -67,7 +67,7 @@ The Wi-Fi driver for boards with an RTL8733BS chip (`8733bs`) has the chip's fir
 3. Optionally, check that GitHub built a file from this repository. This needs the [GitHub command line tool](https://cli.github.com/):
 
    ```bash
-   gh attestation verify FILE --repo gluur/linux-sg2002
+   gh attestation verify FILE --owner gluur
    ```
 
 ## Installing a release
@@ -175,8 +175,8 @@ The script downloads the compiler, the source and the other tools, and checks ea
 1. Clone this repository and go to its directory:
 
    ```bash
-   git clone https://github.com/gluur/linux-sg2002
-   cd linux-sg2002
+   git clone -b linux-5.10 https://github.com/gluur/linux-sg200x
+   cd linux-sg200x
    ```
 
 2. Build and check everything:

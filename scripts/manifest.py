@@ -41,7 +41,7 @@ json.dump({
     'kernel': release.split('-')[0],
     'kernel_release': release,
     'board': 'sg2002_licheervnano_sd',
-    'repository': 'https://github.com/gluur/linux-sg2002',
+    'repository': 'https://github.com/gluur/linux-sg200x',
     'commit': commit,
     'sources': {n: {'url': u, 'commit': c} for n, u, c in lines('sources.conf')},
     'compiler': subprocess.run([cc, '--version'], check=True, text=True,
