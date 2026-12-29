@@ -1,5 +1,9 @@
 # Linux for SG2002 KVM boards
 
+> [!IMPORTANT]
+> **This repository has moved** to [`soc/sg200x`](https://github.com/gluur/gluur/tree/main/soc/sg200x) in `gluur/gluur`, with Linux 7.3.
+> Nothing changes here any more. The source of Linux 5.10 and the releases stay, for Gluur versions up to 0.1.0-rc.3.
+
 This repository builds Linux 5.10.276 and its video, crypto and network drivers for the NanoKVM Cube and NanoKVM PCIe. It holds only source files, including our own open firmware for the H.264 encoder. The ready-built kernel, modules and firmware are in the [releases](https://github.com/gluur/linux-sg200x/releases).
 
 > [!WARNING]
